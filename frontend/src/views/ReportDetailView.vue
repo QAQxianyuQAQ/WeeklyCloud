@@ -498,7 +498,7 @@ async function removeReport() {
 .report-sections { display: grid; gap: 4px; padding: 10px clamp(20px, 6vw, 54px) 28px; }
 .report-section { display: grid; grid-template-columns: 48px 1fr; gap: 14px; border-left: 5px solid; padding: 22px 0 22px 18px; }
 .report-section.progress { border-color: var(--electric-cyan); }
-.report-section.problem { border-color: var(--pop-red); }
+.report-section.problem { border-color: var(--amber); }
 .report-section.plan { border-color: var(--cloud-blue); }
 .report-section.idea { border-color: var(--pop-yellow); }
 .section-number { color: rgb(16 16 16 / 22%); font-family: var(--font-impact); font-size: 24px; line-height: 1.25; }
@@ -509,10 +509,10 @@ async function removeReport() {
 .view-count strong { font-family: var(--font-impact); font-size: 14px; }
 .group-link { display: inline-flex; align-items: center; gap: 5px; color: #00756c; border: 0; background: transparent; padding: 6px; font-size: 11px; font-weight: 800; cursor: pointer; }
 .liker-link { display: inline-flex; align-items: center; gap: 5px; color: var(--ink-soft); border: 0; background: transparent; padding: 6px; font-size: 10px; font-weight: 800; cursor: pointer; }
-.liker-link:hover { color: var(--pop-red-dark); }
+.liker-link:hover { color: var(--amber-dark); }
 .manage-bar { display: flex; gap: 8px; flex-wrap: wrap; background: rgb(184 203 232 / 16%); padding: 13px clamp(20px, 6vw, 54px); }
 .manage-bar .btn { min-height: 36px; padding-block: 6px; }
-.danger-button { color: #fff; background: var(--pop-red-dark); }
+.danger-button { color: #fff; background: var(--amber-dark); }
 .comments-section { padding: 30px clamp(20px, 6vw, 54px) 42px; scroll-margin-top: 90px; }
 .comments-heading { margin-bottom: 15px; }
 .comments-heading h2 { font-family: var(--font-rounded); font-size: 20px; }
@@ -532,9 +532,9 @@ async function removeReport() {
 .mention-menu > button span { display: grid; font-size: 12px; font-weight: 800; }
 .mention-menu small, .mention-menu p { color: var(--ink-soft); font-size: 10px; }
 .anonymous-option { display: flex; align-items: center; gap: 5px; color: var(--ink-soft); font-size: 11px; cursor: pointer; }
-.anonymous-option input { accent-color: var(--pop-red); }
+.anonymous-option input { accent-color: var(--amber); }
 .comment-count { margin-left: auto; color: var(--ink-soft); font-family: var(--font-impact); font-size: 10px; }
-.comment-count.limit { color: var(--pop-red); }
+.comment-count.limit { color: var(--amber); }
 .send-button { min-height: 36px; padding-block: 6px; }
 .comments-error, .no-comments { display: flex; min-height: 120px; align-items: center; justify-content: center; gap: 10px; color: var(--ink-soft); font-size: 12px; }
 .load-comments { width: 100%; margin-top: 10px; }

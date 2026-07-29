@@ -105,7 +105,7 @@ const roleName = computed(() => ({ MEMBER: '干事', LEADER: '部长', ADMIN: '�
   height: 18px;
   border: 2px solid var(--pop-black);
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 28%, #ff8a9e, var(--pop-red) 65%);
+  background: radial-gradient(circle at 32% 30%, var(--yellow) 0%, var(--amber) 55%, var(--amber-dark) 100%);
   box-shadow: 1px 2px 0 var(--pop-black);
   transform: translateX(-50%);
 }
@@ -121,7 +121,7 @@ const roleName = computed(() => ({ MEMBER: '干事', LEADER: '部长', ADMIN: '�
   font-size: 10px;
   font-weight: 900;
 }
-.flag { color: #a70020; }
+.flag { color: var(--rose); }
 .flag.feature { color: #645100; background: var(--cloud-yellow); }
 .flag.private { color: var(--ink-soft); }
 .week { margin-left: auto; color: var(--ink-soft); font-family: var(--font-impact); font-size: 11px; }
@@ -136,7 +136,7 @@ h2 {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
-.card-link:hover h2 { color: var(--pop-red-dark); }
+.card-link:hover h2 { color: var(--amber-dark); }
 .excerpt {
   display: -webkit-box;
   overflow: hidden;

@@ -121,7 +121,10 @@ async function submitRegister() {
 <template>
   <main class="auth-page">
     <div class="cloud-scene" aria-hidden="true">
-      <span class="cloud cloud-a" /><span class="cloud cloud-b" /><span class="cloud cloud-c" />
+      <!-- generated pop-art stickers replace the old CSS blobs -->
+      <img class="scene-sun" src="/stickers/sun.png" alt="" />
+      <img class="scene-cloud c1" src="/stickers/cloud-deco.png" alt="" />
+      <img class="scene-cloud c2" src="/stickers/cloud-deco.png" alt="" />
       <img class="auth-sticker camera" src="/stickers/camera.png" alt="" />
       <img class="auth-sticker flower" src="/stickers/flower.png" alt="" />
     </div>
@@ -279,18 +282,41 @@ async function submitRegister() {
   padding: 28px;
 }
 .cloud-scene { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
-.cloud {
+
+/* ── Generated pop-art sticker decorations ─────────────────────── */
+.scene-sun {
   position: absolute;
-  display: block;
-  border: 2px solid rgb(255 255 255 / 25%);
-  border-radius: 58% 42% 64% 36% / 55% 62% 38% 45%;
-  background: linear-gradient(135deg, rgb(253 246 236 / 35%), rgb(245 198 208 / 15%));
-  filter: blur(1px);
-  animation: drift 7s ease-in-out infinite;
+  top: -6vh;
+  right: -3vw;
+  width: clamp(180px, 26vw, 400px);
+  opacity: .82;
+  filter: drop-shadow(0 0 48px rgb(245 200 60 / 32%)) drop-shadow(6px 8px 8px rgb(0 0 0 / 32%));
+  animation: drift 9s ease-in-out infinite;
+  pointer-events: none;
 }
-.cloud-a { top: -9%; left: -7%; width: 34vw; min-width: 300px; height: 28vh; }
-.cloud-b { right: -10%; bottom: -8%; width: 42vw; min-width: 330px; height: 32vh; animation-delay: -2.2s; }
-.cloud-c { top: 12%; right: 6%; width: 150px; height: 90px; background: rgb(184 203 232 / 18%); animation-delay: -4s; }
+.scene-cloud {
+  position: absolute;
+  opacity: .62;
+  filter: drop-shadow(3px 5px 6px rgb(0 0 0 / 35%));
+  pointer-events: none;
+}
+.scene-cloud.c1 {
+  bottom: -3vh;
+  left: -5vw;
+  width: clamp(160px, 22vw, 340px);
+  transform: rotate(6deg);
+  animation: drift 7.4s ease-in-out infinite;
+  animation-delay: -2.8s;
+}
+.scene-cloud.c2 {
+  top: 18vh;
+  left: 2%;
+  width: clamp(90px, 12vw, 180px);
+  transform: rotate(-7deg) scaleX(-1);
+  animation: drift 6.6s ease-in-out infinite;
+  animation-delay: -5s;
+  opacity: .42;
+}
 .auth-sticker { position: fixed; z-index: 0; width: 100px; opacity: .7; filter: drop-shadow(4px 6px 5px rgb(16 16 16 / 35%)); pointer-events: none; }
 .auth-sticker.camera { right: 3%; top: 10%; transform: rotate(12deg); }
 .auth-sticker.flower { bottom: 5%; left: 3%; width: 74px; transform: rotate(-12deg); }
@@ -315,8 +341,7 @@ async function submitRegister() {
   flex-direction: column;
   padding: 32px;
   background:
-    radial-gradient(circle at 68% 43%, rgb(245 217 140 / 38%) 0 9%, transparent 9.5%),
-    linear-gradient(150deg, var(--pop-black) 0 52%, var(--cloud-pink) 52% 74%, var(--cloud-blue) 74%);
+    linear-gradient(150deg, var(--pop-black) 0 52%, var(--dark-roast) 52% 78%, var(--coffee) 78%);
 }
 .story-copy { margin: auto 0; }
 .story-copy h1 { margin: 8px 0 16px; font-family: var(--font-rounded); font-size: clamp(38px, 5vw, 60px); line-height: 1.15; }
@@ -327,7 +352,7 @@ async function submitRegister() {
 .auth-form-wrap { display: flex; flex-direction: column; padding: clamp(24px, 4vw, 42px); }
 .mode-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 28px; border-bottom: 1px solid var(--glass-stroke); }
 .mode-tabs button { position: relative; color: var(--mist); border: 0; background: transparent; padding: 10px; font-weight: 800; cursor: pointer; }
-.mode-tabs button::after { position: absolute; right: 0; bottom: -2px; left: 0; height: 4px; content: ""; background: var(--pop-red); transform: scaleX(0); transition: transform 180ms steps(4, end); }
+.mode-tabs button::after { position: absolute; right: 0; bottom: -2px; left: 0; height: 4px; content: ""; background: var(--amber); transform: scaleX(0); transition: transform 180ms steps(4, end); }
 .mode-tabs button[aria-selected="true"] { color: var(--cloud); }
 .mode-tabs button[aria-selected="true"]::after { transform: scaleX(1); }
 .form-heading { margin-bottom: 20px; }
@@ -342,7 +367,7 @@ form { display: grid; gap: 9px; }
 .password-field button { position: absolute; top: 1px; right: 1px; display: grid; width: 42px; height: 42px; place-items: center; color: var(--mist); border: 0; background: transparent; cursor: pointer; }
 .form-options { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 7px; color: var(--mist); font-size: 12px; }
 .form-options label { display: flex; align-items: center; gap: 7px; cursor: pointer; }
-.form-options input { width: 16px; height: 16px; accent-color: var(--pop-red); }
+.form-options input { width: 16px; height: 16px; accent-color: var(--amber); }
 .form-options a { color: var(--cloud-yellow); font-weight: 700; }
 .submit-button { width: 100%; margin-top: 8px; }
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }

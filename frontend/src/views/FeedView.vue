@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Filter, RefreshCw, Search, SlidersHorizontal, Sparkles } from 'lucide-vue-next'
 import { useInfiniteQuery } from '@tanstack/vue-query'
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   ApiError,
@@ -39,6 +39,67 @@ const sentinel = ref<HTMLElement | null>(null)
 const overlays = reactive<Record<string, ReportOverlay>>({})
 const busyActions = reactive<Record<string, 'like' | 'favorite' | undefined>>({})
 let observer: IntersectionObserver | undefined
+const gridEl = ref<HTMLElement | null>(null)
+const connSvg = ref('')
+let resizeObs: ResizeObserver | undefined
+
+function f(n: number) { return n.toFixed(1) }
+
+function drawConns() {
+  if (!gridEl.value) { connSvg.value = ''; return }
+  const cards = [...gridEl.value.querySelectorAll<HTMLElement>('.report-card')]
+  if (cards.length < 2) { connSvg.value = ''; return }
+  const wrap = gridEl.value.getBoundingClientRect()
+  const W = gridEl.value.clientWidth
+  const H = Math.max(gridEl.value.clientHeight, gridEl.value.scrollHeight)
+  let paths = ''
+  const maxPairs = Math.min(cards.length - 1, 18)
+  for (let i = 0; i < maxPairs; i++) {
+    const a = cards[i].getBoundingClientRect()
+    const b = cards[i + 1].getBoundingClientRect()
+    const ax = a.left - wrap.left + a.width * 0.5
+    const ay = a.top  - wrap.top  + a.height * 0.75
+    const bx = b.left - wrap.left + b.width  * 0.5
+    const by = b.top  - wrap.top  + b.height * 0.25
+    const dx = bx - ax, dy = by - ay
+    const len = Math.hypot(dx, dy)
+    if (len < 20 || len > 640) continue
+    const nx = -dy / len, ny = dx / len, half = 6.5
+    const alpha = (0.18 + (i % 5) * 0.028).toFixed(2)
+    if (i % 3 === 2) {
+      // rope — quadratic arc, dashed
+      const mx = (ax + bx) / 2 + nx * 26
+      const my = (ay + by) / 2 + ny * 26
+      paths += `<path d="M${f(ax)},${f(ay)} Q${f(mx)},${f(my)} ${f(bx)},${f(by)}"` +
+        ` fill="none" stroke="rgba(212,196,180,${alpha})"` +
+        ` stroke-width="3.5" stroke-linecap="round" stroke-dasharray="10 8"/>`
+    } else {
+      // ladder — two parallel rails + rungs every ~28 px
+      const lax = ax + nx * half, lay = ay + ny * half
+      const lbx = bx + nx * half, lby = by + ny * half
+      const rax = ax - nx * half, ray = ay - ny * half
+      const rbx = bx - nx * half, rby = by - ny * half
+      paths += `<line x1="${f(lax)}" y1="${f(lay)}" x2="${f(lbx)}" y2="${f(lby)}"` +
+        ` stroke="rgba(212,196,180,${alpha})" stroke-width="2.6" stroke-linecap="round"/>`
+      paths += `<line x1="${f(rax)}" y1="${f(ray)}" x2="${f(rbx)}" y2="${f(rby)}"` +
+        ` stroke="rgba(212,196,180,${alpha})" stroke-width="2.6" stroke-linecap="round"/>`
+      const steps = Math.max(2, Math.floor(len / 28))
+      const ra = (parseFloat(alpha) * 0.65).toFixed(2)
+      for (let s = 1; s < steps; s++) {
+        const t = s / steps
+        const cx = ax + dx * t, cy = ay + dy * t
+        paths += `<line x1="${f(cx + nx * half)}" y1="${f(cy + ny * half)}"` +
+          ` x2="${f(cx - nx * half)}" y2="${f(cy - ny * half)}"` +
+          ` stroke="rgba(212,196,180,${ra})" stroke-width="1.8" stroke-linecap="round"/>`
+      }
+    }
+  }
+  connSvg.value = paths
+    ? `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" ` +
+      `style="position:absolute;top:0;left:0;overflow:visible;pointer-events:none;z-index:0" ` +
+      `aria-hidden="true"><g>${paths}</g></svg>`
+    : ''
+}
 
 const weekParams = computed<{ weekYear?: number; weekNo?: number }>(() => {
   if (weekFilter.value === 'ALL') return {}
@@ -160,6 +221,18 @@ async function toggleFavorite(report: ReportSummary) {
   } finally { busyActions[report.id] = undefined }
 }
 
+// Re-draw when grid element mounts/changes
+watch(gridEl, (el) => {
+  resizeObs?.disconnect()
+  if (!el) return
+  resizeObs = new ResizeObserver(() => drawConns())
+  resizeObs.observe(el)
+  drawConns()
+}, { flush: 'post' })
+
+// Re-draw whenever report list updates (new page loaded, filter change, etc.)
+watch(reports, async () => { await nextTick(); drawConns() }, { flush: 'post' })
+
 onMounted(async () => {
   try { departments.value = await departmentsApi.list() } catch { /* Feed still works without the department filter. */ }
   observer = new IntersectionObserver((entries) => {
@@ -169,7 +242,7 @@ onMounted(async () => {
   }, { rootMargin: '280px' })
   if (sentinel.value) observer.observe(sentinel.value)
 })
-onBeforeUnmount(() => observer?.disconnect())
+onBeforeUnmount(() => { observer?.disconnect(); resizeObs?.disconnect() })
 </script>
 
 <template>
@@ -248,7 +321,8 @@ onBeforeUnmount(() => observer?.disconnect())
         @action="clearFilters"
       />
 
-      <div v-else class="report-grid">
+      <div v-else ref="gridEl" class="report-grid">
+        <div class="conn-layer" v-html="connSvg" />
         <ReportCard
           v-for="(report, index) in reports"
           :key="report.id"
@@ -296,6 +370,9 @@ onBeforeUnmount(() => observer?.disconnect())
   gap: clamp(32px, 4vw, 54px);
   padding: 12px 3px 20px;
 }
+/* connection overlay — absolutely positioned, does not occupy a grid cell */
+.conn-layer { position: absolute; inset: 0; overflow: visible; pointer-events: none; z-index: 0; }
+
 .report-grid::before {
   position: absolute;
   inset: 6% 3%;

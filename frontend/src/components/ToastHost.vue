@@ -56,7 +56,7 @@ const { toasts } = storeToRefs(ui)
   cursor: pointer;
 }
 .toast-success { background: var(--electric-cyan); }
-.toast-error { color: #fff; background: var(--pop-red); }
+.toast-error { color: #fff; background: var(--amber); }
 .toast-enter-active, .toast-leave-active { transition: opacity 220ms, transform 220ms var(--ease-spring); }
 .toast-enter-from, .toast-leave-to { opacity: 0; transform: translateX(25px); }
 @media (max-width: 520px) {

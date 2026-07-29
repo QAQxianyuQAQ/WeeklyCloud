@@ -23,7 +23,7 @@ defineProps<{ eyebrow: string; title: string; description: string }>()
 .utility-panel { width: min(100%, 500px); padding: clamp(24px, 5vw, 42px); }
 .utility-brand { border-radius: 6px; background: var(--canvas-deep); padding: 10px 14px; }
 .back-link { display: inline-flex; align-items: center; gap: 7px; margin: 24px 0 20px; color: var(--ink-soft); font-size: 12px; font-weight: 800; }
-.back-link:hover { color: var(--pop-red); }
+.back-link:hover { color: var(--amber); }
 h1 { margin: 3px 0 9px; font-family: var(--font-rounded); font-size: 28px; line-height: 1.3; }
 .description { margin-bottom: 23px; color: var(--ink-soft); font-size: 13px; }
 </style>

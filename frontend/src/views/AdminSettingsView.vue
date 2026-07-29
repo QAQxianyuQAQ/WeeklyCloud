@@ -134,7 +134,7 @@ onMounted(load)
 .reminder-row fieldset:disabled { opacity: .45; }
 .settings-panel footer { display: flex; align-items: center; justify-content: flex-end; gap: 14px; background: rgb(184 203 232 / 14%); padding: 15px 24px; }
 .settings-panel footer span { margin-right: auto; color: var(--ink-soft); font-size: 10px; }
-.settings-panel footer span.changed { color: var(--pop-red-dark); font-weight: 800; }
+.settings-panel footer span.changed { color: var(--amber-dark); font-weight: 800; }
 .settings-error { display: grid; min-height: 330px; place-items: center; align-content: center; gap: 9px; padding: 30px; text-align: center; }
 .settings-error h2 { font-family: var(--font-rounded); font-size: 20px; }
 .settings-error p { color: var(--ink-soft); }

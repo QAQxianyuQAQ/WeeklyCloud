@@ -163,7 +163,7 @@ onBeforeUnmount(() => {
 .identity-header p { color: var(--ink-soft); font-size: 11px; }
 .identity-header span { display: inline-flex; align-items: center; gap: 4px; color: #00766d; font-size: 10px; font-weight: 800; }
 .avatar-editor { position: relative; }
-.avatar-editor button { position: absolute; right: -7px; bottom: -4px; display: grid; width: 31px; height: 31px; place-items: center; color: #fff; border: 2px solid var(--pop-black); border-radius: 50%; background: var(--pop-red); cursor: pointer; }
+.avatar-editor button { position: absolute; right: -7px; bottom: -4px; display: grid; width: 31px; height: 31px; place-items: center; color: #fff; border: 2px solid var(--pop-black); border-radius: 50%; background: var(--amber); cursor: pointer; }
 .field label { display: flex; justify-content: space-between; }
 .field label span { color: var(--ink-soft); font-family: var(--font-body); font-size: 10px; letter-spacing: 0; }
 .field:nth-of-type(4) { grid-column: 1 / -1; }
@@ -184,7 +184,7 @@ onBeforeUnmount(() => {
 .personal-stats article.blue { border-top: 7px solid var(--cloud-blue); }
 .personal-stats article.pink { border-top: 7px solid var(--cloud-pink); }
 .personal-stats article.yellow { border-top: 7px solid var(--pop-yellow); }
-.personal-stats article.red { border-top: 7px solid var(--pop-red); }
+.personal-stats article.red { border-top: 7px solid var(--amber); }
 .personal-stats small { margin-top: 9px; color: var(--ink-soft); font-size: 9px; font-weight: 800; }
 .personal-stats strong { font-family: var(--font-impact); font-size: 27px; }
 .personal-stats em { margin-left: 3px; font-family: var(--font-body); font-size: 10px; font-style: normal; }

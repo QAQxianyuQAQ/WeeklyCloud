@@ -183,7 +183,7 @@ onBeforeUnmount(() => window.clearInterval(unreadTimer))
   inset: 0;
   z-index: -1;
   content: "";
-  background: var(--pop-red);
+  background: var(--amber);
   transform: translateX(-108%) skewX(-18deg);
   transition: transform 180ms steps(4, end);
 }
@@ -214,7 +214,7 @@ onBeforeUnmount(() => window.clearInterval(unreadTimer))
   color: #fff;
   border: 2px solid var(--canvas-deep);
   border-radius: 999px;
-  background: var(--pop-red);
+  background: var(--amber);
   padding: 0 4px;
   font-family: var(--font-impact);
   font-size: 9px;
@@ -302,6 +302,6 @@ onBeforeUnmount(() => window.clearInterval(unreadTimer))
     font-size: 9px;
     font-weight: 800;
   }
-  .mobile-nav a[aria-current="page"] { color: #fff; background: var(--pop-red); }
+  .mobile-nav a[aria-current="page"] { color: #fff; background: var(--amber); }
 }
 </style>

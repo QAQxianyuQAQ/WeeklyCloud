@@ -62,7 +62,7 @@ p { overflow-wrap: anywhere; margin-top: 4px; color: var(--ink-soft); font-size:
 p.deleted { opacity: .55; font-style: italic; }
 .comment-actions { display: flex; gap: 12px; margin-top: 6px; }
 .comment-actions button { display: inline-flex; align-items: center; gap: 4px; color: var(--ink-soft); border: 0; background: transparent; padding: 2px 0; font-size: 10px; font-weight: 700; cursor: pointer; }
-.comment-actions button:hover { color: var(--pop-red); }
+.comment-actions button:hover { color: var(--amber); }
 .comment-actions button:disabled { opacity: .5; }
 .replies { display: grid; gap: 14px; margin: 14px 0 0 48px; border-left: 2px solid rgb(184 203 232 / 45%); padding-left: 14px; }
 .reply { border-radius: 5px; background: rgb(184 203 232 / 11%); padding: 10px; }

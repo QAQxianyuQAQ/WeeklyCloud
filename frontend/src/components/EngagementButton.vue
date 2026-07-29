@@ -85,7 +85,7 @@ watch(() => props.pressed, (pressed, previous) => {
 }
 .engagement:hover:not(:disabled) { transform: translateY(-2px); background: rgb(16 16 16 / 6%); }
 .engagement:disabled { cursor: not-allowed; opacity: .5; }
-.engagement.like.active { color: var(--pop-red); border-color: var(--pop-red); }
+.engagement.like.active { color: var(--amber); border-color: var(--amber); }
 .engagement.favorite.active { color: #007f74; border-color: var(--electric-cyan); background: rgb(0 229 208 / 12%); }
 .action-count { min-width: 1.4em; font-family: var(--font-impact); font-size: 12px; }
 .effect { position: absolute; inset: 50% auto auto 18px; width: 1px; height: 1px; pointer-events: none; }
@@ -96,7 +96,7 @@ watch(() => props.pressed, (pressed, previous) => {
   margin: -9px;
   background: var(--pop-yellow);
   clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
-  box-shadow: 0 0 0 3px var(--pop-red);
+  box-shadow: 0 0 0 3px var(--amber);
 }
 .particle {
   width: 12px;

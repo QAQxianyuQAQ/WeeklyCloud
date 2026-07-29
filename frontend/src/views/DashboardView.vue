@@ -116,7 +116,7 @@ onMounted(async () => {
 .submission-panel h2, .top-reports h2 { font-family: var(--font-rounded); font-size: 18px; }
 .submission-panel header > strong { font-family: var(--font-impact); font-size: 13px; }
 .progress-track { height: 17px; overflow: hidden; margin: 25px 0 8px; border: 2px solid var(--pop-black); border-radius: 999px; background: rgb(16 16 16 / 9%); }
-.progress-track span { display: block; height: 100%; background: var(--pop-red); transition: width 900ms var(--ease-spring); }
+.progress-track span { display: block; height: 100%; background: var(--amber); transition: width 900ms var(--ease-spring); }
 .submission-copy { display: flex; justify-content: space-between; color: var(--ink-soft); font-size: 10px; font-weight: 700; }
 .interaction-split { display: flex; gap: 22px; margin-top: 20px; border-top: 1.5px dashed rgb(16 16 16 / 18%); padding-top: 15px; }
 .interaction-split > div { display: flex; align-items: center; gap: 7px; color: var(--ink-soft); font-size: 11px; }

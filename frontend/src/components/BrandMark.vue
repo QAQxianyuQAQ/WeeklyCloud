@@ -17,13 +17,14 @@
 }
 .brand-monogram {
   position: relative;
-  color: var(--pop-yellow);
+  color: var(--yellow);
   font-family: var(--font-display);
   font-size: 38px;
   font-style: italic;
   font-weight: 900;
   line-height: .9;
-  text-shadow: 2px 0 var(--pop-red), -1.5px 0 var(--electric-cyan);
+  /* 色差效果：琥珀 + 青 */
+  text-shadow: 2.5px 0 var(--amber), -1.5px 0 var(--electric-cyan);
 }
 .brand-copy { display: grid; min-width: 0; line-height: 1.05; }
 .brand-copy strong {

@@ -73,7 +73,7 @@ function prefixLines(prefix: string) {
 <style scoped>
 .section-editor { border-left: 5px solid; border-radius: 6px; background: rgb(16 16 16 / 5%); padding: 12px; }
 .tone-cyan { border-color: var(--electric-cyan); }
-.tone-red { border-color: var(--pop-red); }
+.tone-red { border-color: var(--amber); }
 .tone-blue { border-color: var(--cloud-blue); }
 .tone-yellow { border-color: var(--pop-yellow); }
 header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
@@ -82,7 +82,7 @@ label { font-family: var(--font-rounded); font-size: 14px; font-weight: 900; }
 .section-count { margin-left: auto; color: var(--ink-soft); font-family: var(--font-impact); font-size: 10px; }
 .markdown-toolbar { display: flex; gap: 3px; margin: 0 0 6px; }
 .markdown-toolbar button { display: grid; width: 32px; height: 30px; place-items: center; color: var(--ink-soft); border: 1px solid rgb(16 16 16 / 15%); border-radius: 4px; background: rgb(255 255 255 / 45%); cursor: pointer; }
-.markdown-toolbar button:hover:not(:disabled) { color: var(--cloud); background: var(--pop-red); }
+.markdown-toolbar button:hover:not(:disabled) { color: var(--cloud); background: var(--amber); }
 .markdown-toolbar button:disabled { opacity: .4; }
 .textarea { min-height: 130px; background: rgb(255 255 255 / 58%); }
 .textarea:disabled { cursor: not-allowed; opacity: .45; }

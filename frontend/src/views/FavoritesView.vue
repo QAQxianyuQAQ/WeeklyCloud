@@ -208,13 +208,13 @@ void loadGroups()
 .group-strip { display: flex; min-height: 48px; align-items: stretch; gap: 7px; overflow: auto hidden; padding: 2px 2px 8px; scrollbar-width: thin; }
 .all-group, .group-item { flex: 0 0 auto; color: var(--cloud); border: 1.5px solid var(--glass-stroke); border-radius: 6px; background: rgb(253 246 236 / 7%); }
 .all-group { padding: 8px 15px; font-weight: 800; cursor: pointer; }
-.all-group[aria-pressed="true"], .group-item.active { color: #fff; border-color: var(--pop-black); background: var(--pop-red); }
+.all-group[aria-pressed="true"], .group-item.active { color: #fff; border-color: var(--pop-black); background: var(--amber); }
 .group-item { display: flex; align-items: center; overflow: hidden; }
 .group-select { display: flex; min-height: 43px; align-items: center; gap: 8px; color: inherit; border: 0; background: transparent; padding: 7px 7px 7px 13px; font-size: 12px; font-weight: 800; cursor: pointer; }
 .group-select small { display: grid; min-width: 20px; height: 20px; place-items: center; border-radius: 50%; background: rgb(255 255 255 / 13%); font-family: var(--font-impact); font-size: 9px; }
 .group-tool { display: grid; width: 32px; height: 35px; place-items: center; color: inherit; border: 0; background: transparent; cursor: pointer; opacity: .65; }
 .group-tool:hover { opacity: 1; background: rgb(255 255 255 / 12%); }
-.group-tool.danger:hover { color: #fff; background: var(--pop-red-dark); }
+.group-tool.danger:hover { color: #fff; background: var(--amber-dark); }
 .group-item form { display: grid; width: 250px; grid-template-columns: 1fr 34px 34px; gap: 3px; padding: 4px; }
 .group-item form .input { min-height: 35px; color: var(--cloud); border-color: var(--glass-stroke); background: rgb(0 0 0 / 22%); padding: 7px; }
 .group-item form button { display: grid; place-items: center; color: var(--cloud); border: 0; border-radius: 3px; background: rgb(255 255 255 / 10%); cursor: pointer; }

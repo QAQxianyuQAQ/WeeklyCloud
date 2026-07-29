@@ -99,17 +99,17 @@ async function markAll() {
 .notification-filter { display: flex; gap: 3px; width: fit-content; margin-bottom: 16px; border: 1px solid var(--glass-stroke); border-radius: 6px; padding: 3px; }
 .notification-filter button { display: flex; min-height: 36px; align-items: center; gap: 6px; color: var(--mist); border: 0; border-radius: 4px; background: transparent; padding: 6px 15px; font-size: 12px; font-weight: 800; cursor: pointer; }
 .notification-filter button[aria-pressed="true"] { color: var(--pop-black); background: var(--pop-yellow); }
-.notification-filter span { display: grid; min-width: 19px; height: 19px; place-items: center; color: #fff; border-radius: 50%; background: var(--pop-red); font-size: 9px; }
+.notification-filter span { display: grid; min-width: 19px; height: 19px; place-items: center; color: #fff; border-radius: 50%; background: var(--amber); font-size: 9px; }
 .notification-list { overflow: hidden; }
 .notification-list > button { display: flex; width: 100%; min-height: 78px; align-items: center; gap: 13px; color: var(--ink); border: 0; border-bottom: 1.5px dashed rgb(16 16 16 / 13%); background: transparent; padding: 13px 18px; text-align: left; cursor: pointer; transition: background 180ms, transform 180ms; }
 .notification-list > button:last-child { border-bottom: 0; }
 .notification-list > button:hover { background: rgb(184 203 232 / 15%); }
 .notification-list > button.unread { background: rgb(245 198 208 / 15%); }
-.notification-icon { display: grid; width: 42px; height: 42px; flex: 0 0 auto; place-items: center; color: var(--pop-red); border: 2px solid var(--pop-black); border-radius: 55% 45% 58% 42%; background: var(--cloud-yellow); box-shadow: 2px 3px 0 var(--pop-black); }
+.notification-icon { display: grid; width: 42px; height: 42px; flex: 0 0 auto; place-items: center; color: var(--amber); border: 2px solid var(--pop-black); border-radius: 55% 45% 58% 42%; background: var(--cloud-yellow); box-shadow: 2px 3px 0 var(--pop-black); }
 .notification-copy { display: grid; min-width: 0; flex: 1; }
 .notification-copy strong { overflow-wrap: anywhere; font-size: 13px; }
 .notification-copy small { color: var(--ink-soft); font-size: 10px; }
-.unread-dot { width: 9px; height: 9px; flex: 0 0 auto; border-radius: 50%; background: var(--pop-red); }
+.unread-dot { width: 9px; height: 9px; flex: 0 0 auto; border-radius: 50%; background: var(--amber); }
 .notification-error { display: grid; min-height: 320px; place-items: center; align-content: center; gap: 9px; padding: 30px; text-align: center; }
 .notification-error h2 { font-family: var(--font-rounded); font-size: 20px; }
 .notification-error p { color: var(--ink-soft); }

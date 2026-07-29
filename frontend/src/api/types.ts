@@ -15,7 +15,7 @@ export type NotificationType =
   | 'MENTIONED'
   | 'REPORT_REMINDER'
   | 'REPORT_FEATURED'
-export type MediaMimeType = 'image/jpeg' | 'image/png' | 'image/webp'
+export type MediaMimeType = 'image/jpeg' | 'image/png'
 
 export interface ApiResponse<T> {
   code: string

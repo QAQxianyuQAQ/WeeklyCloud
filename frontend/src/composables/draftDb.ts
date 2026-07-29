@@ -20,7 +20,7 @@ export interface ReportDraft {
   media: Array<{
     id: string
     url: string
-    mimeType: 'image/jpeg' | 'image/png' | 'image/webp'
+    mimeType: 'image/jpeg' | 'image/png'
     sizeBytes: number
     width: number
     height: number

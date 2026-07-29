@@ -41,6 +41,7 @@ import {
 import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
 import { formatDateTime, isoWeekMonday, weekLabel } from '@/utils/date'
+import { createUuid } from '@/utils/uuid'
 
 interface FailedUpload { file: File; message: string }
 interface UploadingFile { id: string; name: string; progress: number }
@@ -280,20 +281,20 @@ async function handleFiles(files: FileList | File[]) {
 }
 
 async function uploadFile(file: File) {
-  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-    failedUploads.value.push({ file, message: '仅支持 jpg、png、webp' })
+  if (!['image/jpeg', 'image/png'].includes(file.type)) {
+    failedUploads.value.push({ file, message: '仅支持 jpg、png' })
     return
   }
   if (file.size > 5 * 1024 * 1024) {
     failedUploads.value.push({ file, message: '图片不能超过 5 MiB' })
     return
   }
-  const upload = { id: crypto.randomUUID(), name: file.name, progress: 0 }
+  const upload = { id: createUuid(), name: file.name, progress: 0 }
   uploadingFiles.value.push(upload)
   failedUploads.value = failedUploads.value.filter((item) => item.file !== file)
   try {
     const uploaded = await mediaApi.uploadImage(file, {
-      idempotencyKey: crypto.randomUUID(),
+      idempotencyKey: createUuid(),
       onProgress: (progress) => {
         const active = uploadingFiles.value.find((item) => item.id === upload.id)
         if (active) active.progress = progress
@@ -447,8 +448,8 @@ onBeforeRouteLeave(async () => {
           </div>
 
           <section class="upload-section" aria-labelledby="upload-heading">
-            <header><div><h2 id="upload-heading">附图</h2><p>最多 5 张；单张不超过 5 MiB；支持 jpg、png、webp。</p></div><span>{{ media.length }}/5</span></header>
-            <input ref="fileInput" class="sr-only" type="file" accept="image/jpeg,image/png,image/webp" multiple @change="handleFiles(($event.target as HTMLInputElement).files ?? [])" />
+            <header><div><h2 id="upload-heading">附图</h2><p>最多 5 张；单张不超过 5 MiB；支持 jpg、png。</p></div><span>{{ media.length }}/5</span></header>
+            <input ref="fileInput" class="sr-only" type="file" accept="image/jpeg,image/png" multiple @change="handleFiles(($event.target as HTMLInputElement).files ?? [])" />
             <button class="drop-zone" :class="{ active: dragActive }" type="button" :disabled="media.length + uploadingFiles.length >= 5" @click="selectFiles" @dragenter.prevent="dragActive = true" @dragover.prevent @dragleave.prevent="dragActive = false" @drop.prevent="dropFiles">
               <ImagePlus :size="22" /><span>选择图片或拖到这里</span>
             </button>

@@ -1,6 +1,5 @@
 package com.QAQxianyuQAQ.www.service;
 
-import com.QAQxianyuQAQ.www.config.AppProperties;
 import com.QAQxianyuQAQ.www.exception.ApiException;
 import com.QAQxianyuQAQ.www.util.HashUtils;
 import com.QAQxianyuQAQ.www.entity.MediaAsset;
@@ -28,18 +27,15 @@ import org.springframework.web.multipart.MultipartFile;
 public class MediaService {
     private static final long MAX_BYTES = 5L * 1024 * 1024;
     private static final long MAX_PIXELS = 25_000_000L;
-    private static final Set<String> ALLOWED = Set.of("image/jpeg", "image/png", "image/webp");
+    private static final Set<String> ALLOWED = Set.of("image/jpeg", "image/png");
     private final MediaMapper mapper;
     private final ObjectStorage storage;
-    private final AppProperties properties;
     private final IdempotencyService idempotency;
     private final Tika tika = new Tika();
 
-    public MediaService(MediaMapper mapper, ObjectStorage storage, AppProperties properties,
-                        IdempotencyService idempotency) {
+    public MediaService(MediaMapper mapper, ObjectStorage storage, IdempotencyService idempotency) {
         this.mapper = mapper;
         this.storage = storage;
-        this.properties = properties;
         this.idempotency = idempotency;
     }
 
@@ -62,9 +58,8 @@ public class MediaService {
 
     private Map<String, Object> uploadOnce(CurrentUser user, MultipartFile file, byte[] original) {
         String detected = tika.detect(original);
-        if ("image/x-webp".equals(detected)) detected = "image/webp";
         if (!ALLOWED.contains(detected)) {
-            throw new ApiException(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "MEDIA_TYPE_UNSUPPORTED", "仅支持 jpg/png/webp 图片");
+            throw new ApiException(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "MEDIA_TYPE_UNSUPPORTED", "仅支持 jpg/png 图片");
         }
         ProcessedImage processed = process(original, detected);
         String extension = "image/jpeg".equals(processed.mimeType()) ? "jpg" : "png";
@@ -92,7 +87,7 @@ public class MediaService {
 
     public URI contentUrl(CurrentUser user, long mediaId) {
         MediaAsset media = requireAccessible(user, mediaId);
-        if (storage.local()) return URI.create(properties.baseUrl() + "/api/v1/media/" + mediaId + "/raw");
+        if (storage.local()) return URI.create("/api/v1/media/" + mediaId + "/raw");
         return storage.readUrl(media.getObjectKey(), Duration.ofMinutes(5));
     }
 
@@ -145,7 +140,7 @@ public class MediaService {
     private Map<String, Object> view(MediaAsset media) {
         Map<String, Object> value = new LinkedHashMap<>();
         value.put("id", media.getId().toString());
-        value.put("url", properties.baseUrl() + "/api/v1/media/" + media.getId() + "/content");
+        value.put("url", "/api/v1/media/" + media.getId() + "/content");
         value.put("mimeType", media.getMimeType());
         value.put("sizeBytes", media.getSizeBytes());
         value.put("width", media.getWidth());

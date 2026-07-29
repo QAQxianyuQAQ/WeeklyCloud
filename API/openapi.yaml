@@ -983,7 +983,7 @@ paths:
     post:
       tags: [媒体]
       summary: 上传周报图片
-      description: 单张不超过 5 MiB，仅 jpg/png/webp；后端校验、去元数据并压缩后上传私有阿里云 OSS，返回的临时资源需在 24 小时内绑定周报。
+      description: 单张不超过 5 MiB，仅 jpg/png；后端校验、去元数据并压缩后上传私有阿里云 OSS，返回的临时资源需在 24 小时内绑定周报。
       operationId: uploadReportImage
       security:
         - accessCookie: []
@@ -1862,7 +1862,7 @@ components:
           example: https://weekly.example.edu.cn/api/v1/media/123/content
         mimeType:
           type: string
-          enum: [image/jpeg, image/png, image/webp]
+          enum: [image/jpeg, image/png]
         sizeBytes:
           type: integer
           format: int64

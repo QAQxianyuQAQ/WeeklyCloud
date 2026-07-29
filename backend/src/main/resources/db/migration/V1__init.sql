@@ -334,7 +334,7 @@ CREATE TABLE media_assets (
         FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE RESTRICT,
     CONSTRAINT ck_media_provider CHECK (storage_provider = 'ALIYUN_OSS'),
     CONSTRAINT ck_media_mime CHECK (
-        mime_type IN ('image/jpeg', 'image/png', 'image/webp')
+        mime_type IN ('image/jpeg', 'image/png')
     ),
     CONSTRAINT ck_media_size CHECK (size_bytes BETWEEN 1 AND 5242880),
     CONSTRAINT ck_media_dimensions CHECK (

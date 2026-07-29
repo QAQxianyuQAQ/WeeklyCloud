@@ -44,6 +44,7 @@ import { useReportViewTracker } from '@/composables/useReportViewTracker'
 import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
 import { formatDateTime } from '@/utils/date'
+import { createUuid } from '@/utils/uuid'
 
 const route = useRoute()
 const router = useRouter()
@@ -261,7 +262,7 @@ async function submitComment() {
       content,
       mentionedUserIds: selectedMentions.value.map((member) => member.id),
       anonymous: anonymous.value,
-    }, { idempotencyKey: crypto.randomUUID() })
+    }, { idempotencyKey: createUuid() })
     if (replyTo.value) {
       const parent = comments.value.find((comment) => comment.id === replyTo.value?.id)
       if (parent) parent.replies.push(asReply(created, parent.id))

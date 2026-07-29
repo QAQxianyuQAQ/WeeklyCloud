@@ -1,6 +1,7 @@
 import type { AxiosRequestConfig } from 'axios'
 
 import { emptyResponse, http, responseData } from './client'
+import { createUuid } from '@/utils/uuid'
 import type {
   ApiResponse,
   AdminListUsersParams,
@@ -56,7 +57,7 @@ function resourceId(id: Id): string {
 }
 
 function idempotencyConfig(options: IdempotentRequestOptions = {}): AxiosRequestConfig {
-  const idempotencyKey = options.idempotencyKey ?? globalThis.crypto.randomUUID()
+  const idempotencyKey = options.idempotencyKey ?? createUuid()
   return { headers: { 'Idempotency-Key': idempotencyKey } }
 }
 

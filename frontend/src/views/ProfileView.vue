@@ -7,6 +7,7 @@ import CloudLoader from '@/components/CloudLoader.vue'
 import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
 import { formatDate } from '@/utils/date'
+import { createUuid } from '@/utils/uuid'
 
 const session = useSessionStore()
 const ui = useUiStore()
@@ -71,14 +72,14 @@ async function load() {
 async function uploadAvatar(files: FileList | null) {
   const file = files?.[0]
   if (!file || avatarBusy.value) return
-  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
-    ui.toast('头像须为 5 MiB 内的 jpg、png 或 webp', 'error')
+  if (!['image/jpeg', 'image/png'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+    ui.toast('头像须为 5 MiB 内的 jpg 或 png', 'error')
     return
   }
   avatarBusy.value = true
   try {
     if (pendingAvatarId.value && !avatarBound.value) await mediaApi.remove(pendingAvatarId.value).catch(() => undefined)
-    const uploaded = await mediaApi.uploadImage(file, { idempotencyKey: crypto.randomUUID() })
+    const uploaded = await mediaApi.uploadImage(file, { idempotencyKey: createUuid() })
     pendingAvatarId.value = uploaded.id
     pendingAvatarUrl.value = uploaded.url
     avatarBound.value = false
@@ -128,7 +129,7 @@ onBeforeUnmount(() => {
           <div class="identity-header">
             <div class="avatar-editor">
               <CloudAvatar :name="profile.name" :src="pendingAvatarUrl || profile.avatarUrl" size="lg" />
-              <input ref="avatarInput" class="sr-only" type="file" accept="image/jpeg,image/png,image/webp" @change="uploadAvatar(($event.target as HTMLInputElement).files)" />
+              <input ref="avatarInput" class="sr-only" type="file" accept="image/jpeg,image/png" @change="uploadAvatar(($event.target as HTMLInputElement).files)" />
               <button type="button" :disabled="avatarBusy" :aria-label="avatarBusy ? '头像上传中' : '更换头像'" @click="avatarInput?.click()"><Camera :size="15" /></button>
             </div>
             <div><h2>{{ profile.name }}</h2><p>{{ profile.department.name }} · {{ roleLabel }}</p><span><ShieldCheck :size="13" /> {{ profile.status === 'ACTIVE' ? '账号正常' : profile.status }}</span></div>

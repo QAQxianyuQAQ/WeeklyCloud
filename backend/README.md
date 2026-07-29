@@ -25,8 +25,9 @@ curl http://localhost:8080/actuator/health
 登录和注册成功后，服务端写入 `sacc_access`、`sacc_refresh` 和 `sacc_csrf` Cookie。除登录、注册、找回/重置密码外，所有写请求必须同时：
 
 - 携带登录 Cookie；
-- 将 `sacc_csrf` Cookie 的值放入 `X-CSRF-Token` 请求头；
-- 使用允许的 `Origin`，本地默认允许 `http://localhost:8080` 和 `http://localhost:5173`。
+- 将 `sacc_csrf` Cookie 的值放入 `X-CSRF-Token` 请求头。
+
+服务端不再校验请求的 IP、`Origin` 或 `Referer` 白名单，CORS 接受任意来源。登录后的写请求仍由双提交 CSRF Token 保护；若部署环境需要限制来源，应在 Nginx、API 网关或防火墙层配置。
 
 可将 [`API/openapi.yaml`](../API/openapi.yaml) 导入 Apifox，具体流程见 [`API/README.md`](../API/README.md)。
 
@@ -54,7 +55,7 @@ java -jar target/sacc-weekly-backend-1.0.0.jar --spring.profiles.active=producti
 | --- | --- |
 | `DB_URL`、`DB_USERNAME`、`DB_PASSWORD` | MySQL 8.4 连接 |
 | `REDIS_HOST`、`REDIS_PORT`、`REDIS_PASSWORD` | Redis 连接 |
-| `APP_BASE_URL`、`APP_ALLOWED_ORIGINS` | 对外地址和可信同源列表 |
+| `APP_BASE_URL` | 系统对外地址 |
 | `JWT_PRIVATE_KEY`、`JWT_PUBLIC_KEY` | RS256 PKCS#8 私钥和 X.509 公钥 |
 | `ALIYUN_OSS_ENDPOINT`、`ALIYUN_OSS_REGION`、`ALIYUN_OSS_BUCKET` | 私有 OSS Bucket |
 | `ALIYUN_OSS_RAM_ROLE` | ECS/容器实例 RAM 角色名称 |
@@ -85,7 +86,7 @@ src/main/java/com/QAQxianyuQAQ/www/
   entity/         数据库实体和查询结果模型
   dto/            请求与响应数据对象
   storage/        本地存储和阿里云 OSS 实现
-  security/       JWT Cookie、BCrypt、CSRF、Origin 和权限链路
+  security/       JWT Cookie、BCrypt、CSRF 和权限链路
   config/         应用配置绑定
   common/         通用响应结构
   exception/      业务异常和全局异常处理

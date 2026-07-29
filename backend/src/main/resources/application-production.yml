@@ -20,7 +20,6 @@ spring:
 
 app:
   base-url: ${APP_BASE_URL}
-  allowed-origins: ${APP_ALLOWED_ORIGINS}
   local-cookie: false
   jwt:
     private-key: ${JWT_PRIVATE_KEY}

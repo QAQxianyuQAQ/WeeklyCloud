@@ -13,7 +13,7 @@
 
 - JWT 不在响应 JSON 中返回，只通过 `Set-Cookie` 写入 `sacc_access` 和 `sacc_refresh`。
 - 浏览器生产环境要求 `Secure` Cookie。本地纯 HTTP 调试由后端 `local` profile 去掉 `Secure`，不得把该配置带到测试或生产环境。
-- 登录/注册无 CSRF Header，但服务端仍校验 `Origin`。登录后所有 POST/PUT/PATCH/DELETE 请求都要发送 `X-CSRF-Token`。
+- 服务端不限制请求 IP、`Origin` 或 `Referer`，登录/注册无需 CSRF Header。登录后所有 POST/PUT/PATCH/DELETE 请求仍要发送 `X-CSRF-Token`。
 - API 中 ID 类型为字符串，例如 `"123"`；数据库实际使用 `BIGINT`。
 - 可重复提交的点赞、收藏和分组操作使用 PUT/DELETE；创建评论和上传图片建议发送唯一 `Idempotency-Key`。
 - 图片上传由后端完成校验、压缩并写入私有阿里云 OSS。`Media.url` 指向系统鉴权接口；读取时会返回 302 到短时 OSS 签名 URL，Apifox 调试时可开启“自动跟随重定向”。

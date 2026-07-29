@@ -1,13 +1,11 @@
 package com.QAQxianyuQAQ.www.security;
 
-import com.QAQxianyuQAQ.www.config.AppProperties;
 import com.QAQxianyuQAQ.www.filter.RequestIdFilter;
 import com.QAQxianyuQAQ.www.mapper.IdentityMapper;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -25,13 +23,13 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 public class SecurityConfig {
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, JwtService jwtService,
-                                            IdentityMapper identityMapper, AppProperties properties,
+                                            IdentityMapper identityMapper,
                                             ObjectMapper objectMapper) throws Exception {
         JwtAuthenticationFilter jwt = new JwtAuthenticationFilter(jwtService, identityMapper);
-        CsrfOriginFilter csrfOrigin = new CsrfOriginFilter(properties, objectMapper);
+        CsrfOriginFilter csrfOrigin = new CsrfOriginFilter(objectMapper);
         http
                 .csrf(csrf -> csrf.disable())
-                .cors(cors -> cors.configurationSource(corsConfigurationSource(properties)))
+                .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/health/**").permitAll()
@@ -66,9 +64,9 @@ public class SecurityConfig {
     }
 
     @Bean
-    CorsConfigurationSource corsConfigurationSource(AppProperties properties) {
+    CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOrigins(properties.allowedOrigins());
+        configuration.setAllowedOriginPatterns(List.of("*"));
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("Content-Type", "X-CSRF-Token", "X-Request-Id", "Idempotency-Key"));
         configuration.setExposedHeaders(List.of("X-Request-Id"));

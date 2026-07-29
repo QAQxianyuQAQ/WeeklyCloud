@@ -1,6 +1,5 @@
 package com.QAQxianyuQAQ.www.security;
 
-import com.QAQxianyuQAQ.www.config.AppProperties;
 import com.QAQxianyuQAQ.www.util.HashUtils;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.FilterChain;
@@ -8,7 +7,6 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import java.net.URI;
 import java.util.Set;
 import org.springframework.http.MediaType;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -18,11 +16,9 @@ public class CsrfOriginFilter extends OncePerRequestFilter {
     private static final Set<String> PUBLIC_WRITES = Set.of(
             "/api/v1/auth/register", "/api/v1/auth/login",
             "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password");
-    private final AppProperties properties;
     private final ObjectMapper objectMapper;
 
-    public CsrfOriginFilter(AppProperties properties, ObjectMapper objectMapper) {
-        this.properties = properties;
+    public CsrfOriginFilter(ObjectMapper objectMapper) {
         this.objectMapper = objectMapper;
     }
 
@@ -31,10 +27,6 @@ public class CsrfOriginFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
         if (SAFE.contains(request.getMethod())) {
             chain.doFilter(request, response);
-            return;
-        }
-        if (!validOrigin(request)) {
-            reject(response, "ORIGIN_INVALID", "请求来源不受信任");
             return;
         }
         if (!PUBLIC_WRITES.contains(request.getRequestURI())) {
@@ -46,23 +38,6 @@ public class CsrfOriginFilter extends OncePerRequestFilter {
             }
         }
         chain.doFilter(request, response);
-    }
-
-    private boolean validOrigin(HttpServletRequest request) {
-        String origin = request.getHeader("Origin");
-        if (origin == null || origin.isBlank()) {
-            String referer = request.getHeader("Referer");
-            if (referer != null && !referer.isBlank()) {
-                try {
-                    URI uri = URI.create(referer);
-                    origin = uri.getScheme() + "://" + uri.getAuthority();
-                } catch (IllegalArgumentException ignored) {
-                    return false;
-                }
-            }
-        }
-        if (origin == null || origin.isBlank()) return properties.localCookie();
-        return properties.allowedOrigins().stream().anyMatch(origin::equals);
     }
 
     private void reject(HttpServletResponse response, String code, String message) throws IOException {

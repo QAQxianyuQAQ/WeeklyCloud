@@ -5,13 +5,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.QAQxianyuQAQ.www.config.AppProperties;
 import com.QAQxianyuQAQ.www.entity.UserAccount;
 import java.time.Duration;
-import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class JwtServiceTest {
     @Test
     void issuedTokenRoundTripsSecurityClaims() {
-        AppProperties properties = new AppProperties("http://localhost:8080", List.of(), true,
+        AppProperties properties = new AppProperties("http://localhost:8080", true,
                 new AppProperties.Jwt("sacc-weekly-test", Duration.ofMinutes(15), "", ""),
                 new AppProperties.Storage("local", "target/test-media", "", "", "", "", "", ""),
                 new AppProperties.Mail(false, "no-reply@example.test"));
@@ -35,7 +34,7 @@ class JwtServiceTest {
 
     @Test
     void malformedTokenIsRejected() {
-        AppProperties properties = new AppProperties("http://localhost:8080", List.of(), true,
+        AppProperties properties = new AppProperties("http://localhost:8080", true,
                 new AppProperties.Jwt("sacc-weekly-test", Duration.ofMinutes(15), "", ""),
                 new AppProperties.Storage("local", "target/test-media", "", "", "", "", "", ""),
                 new AppProperties.Mail(false, "no-reply@example.test"));

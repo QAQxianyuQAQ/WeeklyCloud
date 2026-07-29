@@ -1,0 +1,37 @@
+:root {
+  color-scheme: dark;
+  --canvas: #7b3f2e;
+  --canvas-deep: #4a2419;
+  --canvas-night: #25120d;
+  --cloud: #fdf6ec;
+  --cloud-soft: #f6eadb;
+  --cloud-pink: #f5c6d0;
+  --cloud-blue: #b8cbe8;
+  --cloud-yellow: #f5d98c;
+  --pop-red: #e4002b;
+  --pop-red-dark: #b50022;
+  --pop-black: #101010;
+  --pop-yellow: #ffd400;
+  --electric-cyan: #00e5d0;
+  --ink: #251a17;
+  --ink-soft: #5d4a43;
+  --mist: #d9cbc1;
+  --glass: rgb(253 246 236 / 11%);
+  --glass-strong: rgb(253 246 236 / 17%);
+  --glass-stroke: rgb(255 255 255 / 30%);
+  --shadow-hard: 5px 6px 0 var(--pop-black);
+  --shadow-float: 0 22px 55px rgb(12 5 3 / 35%);
+  --font-body: "Noto Sans SC", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+  --font-rounded: "YouYuan", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+  --font-display: Georgia, "Times New Roman", serif;
+  --font-impact: Impact, Haettenschweiler, "Arial Black", sans-serif;
+  --ease-pop: cubic-bezier(.76, 0, .24, 1);
+  --ease-spring: cubic-bezier(.16, 1, .3, 1);
+  --nav-height: 84px;
+  --content: 1180px;
+  --reading: 820px;
+}
+
+@media (max-width: 720px) {
+  :root { --nav-height: 70px; }
+}

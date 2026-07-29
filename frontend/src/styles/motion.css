@@ -1,0 +1,54 @@
+@keyframes card-arrive {
+  from { opacity: 0; transform: translate(40px, 40px) rotate(3deg); filter: blur(6px); }
+  to { opacity: 1; transform: translate(0) rotate(var(--card-tilt, 0deg)); filter: blur(0); }
+}
+
+@keyframes cloud-stream {
+  0%, 100% { transform: translateX(-8%) scaleX(.82); opacity: .48; }
+  50% { transform: translateX(13%) scaleX(1.2); opacity: 1; }
+}
+
+@keyframes drift {
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  50% { transform: translateY(-10px) rotate(2deg); }
+}
+
+@keyframes soft-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: .35; }
+}
+
+@keyframes number-pop {
+  45% { transform: translateY(-7px) scale(1.16); filter: blur(1.5px); }
+}
+
+@keyframes shake {
+  20% { transform: translateX(-7px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(2px); }
+}
+
+@keyframes slide-up {
+  from { opacity: 0; transform: translateY(16px); filter: blur(4px); }
+}
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translate(-50%, 18px) scale(.94); }
+}
+
+.number-pop { animation: number-pop 400ms var(--ease-spring); }
+.shake { animation: shake 360ms ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 120ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 120ms !important;
+  }
+
+  .motion-transform,
+  .report-card,
+  .sticker { transform: none !important; filter: none !important; }
+}

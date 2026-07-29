@@ -1,0 +1,236 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.QAQxianyuQAQ.www.mapper.ReportMapper">
+    <resultMap id="reportMap" type="com.QAQxianyuQAQ.www.entity.ReportRecord">
+        <id property="id" column="id"/>
+        <result property="authorId" column="author_id"/>
+        <result property="authorName" column="author_name"/>
+        <result property="authorAvatarMediaId" column="author_avatar_media_id"/>
+        <result property="authorRole" column="author_role"/>
+        <result property="authorDepartmentId" column="author_department_id"/>
+        <result property="authorDepartmentCode" column="author_department_code"/>
+        <result property="authorDepartmentName" column="author_department_name"/>
+        <result property="departmentId" column="department_id"/>
+        <result property="departmentCode" column="department_code"/>
+        <result property="departmentName" column="department_name"/>
+        <result property="weekYear" column="week_year"/>
+        <result property="weekNo" column="week_no"/>
+        <result property="weekStart" column="week_start"/>
+        <result property="weekEnd" column="week_end"/>
+        <result property="title" column="title"/>
+        <result property="bodyProgress" column="body_progress"/>
+        <result property="bodyProblem" column="body_problem"/>
+        <result property="noBlock" column="no_block"/>
+        <result property="bodyPlan" column="body_plan"/>
+        <result property="bodyIdea" column="body_idea"/>
+        <result property="visibility" column="visibility"/>
+        <result property="viewUv" column="view_uv"/>
+        <result property="likeCount" column="like_count"/>
+        <result property="commentCount" column="comment_count"/>
+        <result property="favoriteCount" column="favorite_count"/>
+        <result property="pinnedAt" column="pinned_at"/>
+        <result property="featuredAt" column="featured_at"/>
+        <result property="publishedAt" column="published_at"/>
+        <result property="editedAt" column="edited_at"/>
+        <result property="editCount" column="edit_count"/>
+        <result property="version" column="version"/>
+        <result property="liked" column="liked"/>
+        <result property="favorited" column="favorited"/>
+        <result property="favoritedAt" column="favorited_at"/>
+    </resultMap>
+
+    <sql id="reportColumns">
+        r.id,r.author_id,u.name AS author_name,u.avatar_media_id AS author_avatar_media_id,
+        u.role AS author_role,u.department_id AS author_department_id,
+        ad.code AS author_department_code,ad.name AS author_department_name,
+        r.department_id,d.code AS department_code,d.name AS department_name,
+        r.week_year,r.week_no,r.week_start,r.week_end,r.title,r.body_progress,r.body_problem,
+        r.no_block,r.body_plan,r.body_idea,r.visibility,r.view_uv,r.like_count,r.comment_count,
+        r.favorite_count,r.pinned_at,r.featured_at,r.published_at,r.edited_at,r.edit_count,r.version,
+        EXISTS(SELECT 1 FROM report_likes rl WHERE rl.report_id=r.id AND rl.user_id=#{userId}) AS liked,
+        EXISTS(SELECT 1 FROM favorites fv WHERE fv.report_id=r.id AND fv.user_id=#{userId}) AS favorited
+    </sql>
+
+    <sql id="joins">
+        FROM reports r
+        JOIN users u ON u.id=r.author_id
+        JOIN departments d ON d.id=r.department_id
+        JOIN departments ad ON ad.id=u.department_id
+    </sql>
+
+    <sql id="visible">
+        r.status='PUBLISHED' AND (
+            r.author_id=#{userId}
+            OR r.visibility='ALL'
+            OR (r.visibility='DEPARTMENT' AND
+                (r.department_id=#{userDepartmentId} OR #{userRole}='ADMIN'))
+        )
+    </sql>
+
+    <select id="listReports" resultMap="reportMap">
+        SELECT <include refid="reportColumns"/>
+        <include refid="joins"/>
+        WHERE <include refid="visible"/>
+        <if test="departmentId != null">AND r.department_id=#{departmentId}</if>
+        <if test="weekYear != null">AND r.week_year=#{weekYear}</if>
+        <if test="weekNo != null">AND r.week_no=#{weekNo}</if>
+        <if test="tag != null and tag != ''">
+            AND EXISTS(SELECT 1 FROM report_tags rt JOIN tags t ON t.id=rt.tag_id
+                       WHERE rt.report_id=r.id AND t.normalized_name=LOWER(#{tag}))
+        </if>
+        <if test="scope == 'MY_REPORTS'">AND r.author_id=#{userId}</if>
+        <if test="scope == 'MY_FAVORITES'">
+            AND EXISTS(SELECT 1 FROM favorites f WHERE f.report_id=r.id AND f.user_id=#{userId})
+        </if>
+        <if test="featuredOnly">AND r.featured_at IS NOT NULL</if>
+        <if test="cursor != null">AND r.id &lt; #{cursor}</if>
+        <choose>
+            <when test="sort == 'HOT'">
+                ORDER BY r.pinned_at IS NULL,r.pinned_at DESC,
+                    ((r.like_count*3+r.comment_count*4+r.favorite_count*5+r.view_uv*0.2)
+                    * EXP(-TIMESTAMPDIFF(HOUR,r.published_at,UTC_TIMESTAMP())/168)) DESC,r.id DESC
+            </when>
+            <otherwise>ORDER BY r.pinned_at IS NULL,r.pinned_at DESC,r.published_at DESC,r.id DESC</otherwise>
+        </choose>
+        LIMIT #{limit}
+    </select>
+
+    <select id="listFavoriteReports" resultMap="reportMap">
+        SELECT <include refid="reportColumns"/>,f.created_at AS favorited_at
+        <include refid="joins"/>
+        JOIN favorites f ON f.report_id=r.id AND f.user_id=#{userId}
+        WHERE <include refid="visible"/>
+        <if test="groupId != null">
+          AND EXISTS(SELECT 1 FROM favorite_group_items fgi
+                     WHERE fgi.report_id=r.id AND fgi.user_id=#{userId} AND fgi.group_id=#{groupId})
+        </if>
+        <if test="q != null and q != ''">
+          AND MATCH(r.title,r.body_progress,r.body_problem,r.body_plan,r.body_idea)
+              AGAINST(#{q} IN BOOLEAN MODE)
+        </if>
+        <if test="cursor != null">AND r.id &lt; #{cursor}</if>
+        ORDER BY f.created_at DESC,r.id DESC LIMIT #{limit}
+    </select>
+
+    <select id="findVisible" resultMap="reportMap">
+        SELECT <include refid="reportColumns"/>
+        <include refid="joins"/>
+        WHERE r.id=#{reportId} AND <include refid="visible"/>
+    </select>
+
+    <select id="findOwned" resultMap="reportMap">
+        SELECT
+        <include refid="reportColumns"/>
+        <include refid="joins"/>
+        WHERE r.id=#{reportId} AND r.author_id=#{userId} AND r.status='PUBLISHED'
+    </select>
+
+    <select id="activeReportForWeek" resultType="int">
+        SELECT COUNT(*) FROM reports
+        WHERE author_id=#{authorId} AND week_year=#{weekYear} AND week_no=#{weekNo} AND status='PUBLISHED'
+        <if test="excludeId != null">AND id&lt;&gt;#{excludeId}</if>
+    </select>
+
+    <insert id="insertReport" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO reports(author_id,department_id,week_year,week_no,week_start,week_end,title,
+                            body_progress,body_problem,no_block,body_plan,body_idea,visibility)
+        VALUES(#{authorId},#{departmentId},#{weekYear},#{weekNo},#{weekStart},#{weekEnd},#{title},
+               #{bodyProgress},#{bodyProblem},#{noBlock},#{bodyPlan},#{bodyIdea},#{visibility})
+    </insert>
+
+    <insert id="insertRevision">
+        INSERT INTO report_revisions(report_id,editor_id,source_version,title,body_progress,body_problem,
+          no_block,body_plan,body_idea,visibility,department_id,tags_snapshot)
+        VALUES(#{report.id},#{editorId},#{report.version},#{report.title},#{report.bodyProgress},
+          #{report.bodyProblem},#{report.noBlock},#{report.bodyPlan},#{report.bodyIdea},
+          #{report.visibility},#{report.departmentId},CAST(#{tagsJson} AS JSON))
+    </insert>
+
+    <update id="updateReport">
+        UPDATE reports SET department_id=#{departmentId},week_year=#{weekYear},week_no=#{weekNo},
+          week_start=#{weekStart},week_end=#{weekEnd},title=#{title},body_progress=#{bodyProgress},
+          body_problem=#{bodyProblem},no_block=#{noBlock},body_plan=#{bodyPlan},body_idea=#{bodyIdea},
+          visibility=#{visibility},edited_at=UTC_TIMESTAMP(6),edit_count=edit_count+1,version=version+1
+        WHERE id=#{id} AND author_id=#{authorId} AND status='PUBLISHED' AND version=#{version}
+    </update>
+
+    <update id="softDelete">
+        UPDATE reports SET status='DELETED',deleted_at=UTC_TIMESTAMP(6),deleted_by=#{userId},
+          purge_after=DATE_ADD(UTC_TIMESTAMP(6),INTERVAL 30 DAY),version=version+1
+        WHERE id=#{reportId} AND author_id=#{userId} AND status='PUBLISHED'
+    </update>
+    <select id="ownedReportExists" resultType="boolean">
+        SELECT COUNT(*) FROM reports WHERE id=#{reportId} AND author_id=#{userId}
+    </select>
+
+    <select id="listTags" resultType="com.QAQxianyuQAQ.www.entity.ReportTagRow">
+        SELECT rt.report_id,t.name FROM report_tags rt JOIN tags t ON t.id=rt.tag_id
+        WHERE rt.report_id IN
+        <foreach collection="reportIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+        ORDER BY t.name
+    </select>
+
+    <insert id="insertTag">
+        INSERT INTO tags(name,normalized_name) VALUES(#{name},#{normalizedName})
+        ON DUPLICATE KEY UPDATE name=name
+    </insert>
+    <select id="findTagId" resultType="long">SELECT id FROM tags WHERE normalized_name=#{normalizedName}</select>
+    <insert id="attachTag">INSERT IGNORE INTO report_tags(report_id,tag_id) VALUES(#{reportId},#{tagId})</insert>
+    <delete id="deleteReportTags">DELETE FROM report_tags WHERE report_id=#{reportId}</delete>
+
+    <select id="listFavoriteGroupIds" resultType="long">
+        SELECT group_id FROM favorite_group_items WHERE report_id=#{reportId} AND user_id=#{userId} ORDER BY group_id
+    </select>
+
+    <select id="listMedia" resultType="com.QAQxianyuQAQ.www.entity.MediaAsset">
+        SELECT m.id,m.owner_id,m.oss_region,m.oss_bucket,m.object_key,m.original_name,m.mime_type,
+          m.size_bytes,m.width,m.height,m.sha256,m.status,m.expires_at,ra.alt_text
+        FROM report_attachments ra JOIN media_assets m ON m.id=ra.media_id
+        WHERE ra.report_id=#{reportId} ORDER BY ra.position
+    </select>
+
+    <select id="countOwnedTemporaryMedia" resultType="int">
+        SELECT COUNT(*) FROM media_assets WHERE owner_id=#{userId} AND status='TEMP' AND expires_at&gt;UTC_TIMESTAMP(6)
+        AND id IN <foreach collection="mediaIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+    <delete id="deleteAttachments">DELETE FROM report_attachments WHERE report_id=#{reportId}</delete>
+    <insert id="attachMedia">
+        INSERT INTO report_attachments(report_id,media_id,position) VALUES(#{reportId},#{mediaId},#{position})
+    </insert>
+
+    <select id="lockViewDedup" resultType="java.time.Instant">
+        SELECT last_counted_at FROM report_view_dedup_state
+        WHERE report_id=#{reportId} AND user_id=#{userId} FOR UPDATE
+    </select>
+    <insert id="insertViewDedup">
+        INSERT IGNORE INTO report_view_dedup_state(report_id,user_id,last_counted_at)
+        VALUES(#{reportId},#{userId},#{viewedAt})
+    </insert>
+    <update id="updateViewDedup">
+        UPDATE report_view_dedup_state SET last_counted_at=#{viewedAt}
+        WHERE report_id=#{reportId} AND user_id=#{userId}
+    </update>
+    <insert id="insertViewEvent">
+        INSERT INTO report_view_events(event_id,report_id,user_id,trigger_type,viewed_at)
+        VALUES(#{eventId},#{reportId},#{userId},#{trigger},#{viewedAt})
+    </insert>
+    <update id="incrementView">UPDATE reports SET view_uv=view_uv+1 WHERE id=#{reportId}</update>
+    <select id="viewCount" resultType="long">SELECT view_uv FROM reports WHERE id=#{reportId}</select>
+
+    <update id="setPinned">
+        UPDATE reports SET
+        <choose>
+          <when test="pinned">pinned_at=UTC_TIMESTAMP(6),pinned_by=#{actorId}</when>
+          <otherwise>pinned_at=NULL,pinned_by=NULL</otherwise>
+        </choose>
+        WHERE id=#{reportId} AND status='PUBLISHED'
+    </update>
+    <update id="setFeatured">
+        UPDATE reports SET
+        <choose>
+          <when test="featured">featured_at=UTC_TIMESTAMP(6),featured_by=#{actorId}</when>
+          <otherwise>featured_at=NULL,featured_by=NULL</otherwise>
+        </choose>
+        WHERE id=#{reportId} AND status='PUBLISHED'
+    </update>
+</mapper>

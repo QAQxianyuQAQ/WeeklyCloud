@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.QAQxianyuQAQ.www.mapper.EngagementMapper">
+    <resultMap id="userMap" type="com.QAQxianyuQAQ.www.entity.UserAccount">
+        <id property="id" column="id"/>
+        <result property="studentNo" column="student_no"/>
+        <result property="name" column="name"/>
+        <result property="departmentId" column="department_id"/>
+        <result property="departmentCode" column="department_code"/>
+        <result property="departmentName" column="department_name"/>
+        <result property="role" column="role"/>
+        <result property="avatarMediaId" column="avatar_media_id"/>
+    </resultMap>
+
+    <resultMap id="commentMap" type="com.QAQxianyuQAQ.www.entity.CommentRecord">
+        <id property="id" column="id"/>
+        <result property="reportId" column="report_id"/>
+        <result property="parentId" column="parent_id"/>
+        <result property="userId" column="user_id"/>
+        <result property="authorName" column="author_name"/>
+        <result property="authorAvatarMediaId" column="author_avatar_media_id"/>
+        <result property="authorRole" column="author_role"/>
+        <result property="authorDepartmentId" column="author_department_id"/>
+        <result property="authorDepartmentCode" column="author_department_code"/>
+        <result property="authorDepartmentName" column="author_department_name"/>
+        <result property="content" column="content"/>
+        <result property="originalHash" column="original_hash"/>
+        <result property="anonymous" column="is_anonymous"/>
+        <result property="deletedAt" column="deleted_at"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="reportAuthorId" column="report_author_id"/>
+        <result property="reportDepartmentId" column="report_department_id"/>
+    </resultMap>
+
+    <sql id="commentColumns">
+        c.id,c.report_id,c.parent_id,c.user_id,u.name AS author_name,
+        u.avatar_media_id AS author_avatar_media_id,u.role AS author_role,
+        u.department_id AS author_department_id,d.code AS author_department_code,
+        d.name AS author_department_name,c.content,c.original_hash,c.is_anonymous,
+        c.deleted_at,c.created_at,r.author_id AS report_author_id,r.department_id AS report_department_id
+    </sql>
+
+    <insert id="insertLike">INSERT IGNORE INTO report_likes(report_id,user_id) VALUES(#{reportId},#{userId})</insert>
+    <delete id="deleteLike">DELETE FROM report_likes WHERE report_id=#{reportId} AND user_id=#{userId}</delete>
+    <select id="likeCount" resultType="long">SELECT like_count FROM reports WHERE id=#{reportId}</select>
+    <select id="listLikers" resultMap="userMap">
+        SELECT u.id,u.student_no,u.name,u.department_id,d.code AS department_code,d.name AS department_name,
+          u.role,u.avatar_media_id
+        FROM report_likes rl JOIN users u ON u.id=rl.user_id JOIN departments d ON d.id=u.department_id
+        WHERE rl.report_id=#{reportId}
+        <if test="cursor != null">AND u.id &lt; #{cursor}</if>
+        ORDER BY u.id DESC LIMIT #{limit}
+    </select>
+
+    <select id="listRootComments" resultMap="commentMap">
+        SELECT <include refid="commentColumns"/>
+        FROM comments c JOIN users u ON u.id=c.user_id JOIN departments d ON d.id=u.department_id
+        JOIN reports r ON r.id=c.report_id
+        WHERE c.report_id=#{reportId} AND c.parent_id IS NULL
+        <if test="cursor != null">AND c.id &gt; #{cursor}</if>
+        ORDER BY c.created_at,c.id LIMIT #{limit}
+    </select>
+    <select id="listReplies" resultMap="commentMap">
+        SELECT <include refid="commentColumns"/>
+        FROM comments c JOIN users u ON u.id=c.user_id JOIN departments d ON d.id=u.department_id
+        JOIN reports r ON r.id=c.report_id
+        WHERE c.parent_id IN
+        <foreach collection="rootIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+        ORDER BY c.created_at,c.id
+    </select>
+    <select id="findComment" resultMap="commentMap">
+        SELECT <include refid="commentColumns"/>
+        FROM comments c JOIN users u ON u.id=c.user_id JOIN departments d ON d.id=u.department_id
+        JOIN reports r ON r.id=c.report_id WHERE c.id=#{commentId}
+    </select>
+    <select id="recentDuplicateComment" resultType="int">
+        SELECT COUNT(*) FROM comments WHERE user_id=#{userId} AND report_id=#{reportId}
+          AND normalized_hash=#{normalizedHash} AND deleted_at IS NULL
+          AND created_at&gt;DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 60 SECOND)
+    </select>
+    <insert id="insertComment" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO comments(report_id,user_id,parent_id,content,normalized_hash,original_hash,is_anonymous)
+        VALUES(#{reportId},#{userId},#{parentId},#{content},#{originalHash},#{originalHash},#{anonymous})
+    </insert>
+    <insert id="insertMention">
+        INSERT IGNORE INTO comment_mentions(comment_id,mentioned_user_id) VALUES(#{commentId},#{mentionedUserId})
+    </insert>
+    <select id="countMentionableUsers" resultType="int">
+        SELECT COUNT(*) FROM users WHERE status='ACTIVE' AND department_id=#{departmentId} AND id IN
+        <foreach collection="userIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+    <update id="softDeleteComment">
+        UPDATE comments SET content='',deleted_at=UTC_TIMESTAMP(6),deleted_by=#{actorId}
+        WHERE id=#{commentId} AND deleted_at IS NULL
+    </update>
+    <insert id="insertCommentAudit">
+        INSERT INTO audit_logs(actor_id,action,target_type,target_id,request_id,before_data)
+        VALUES(#{actorId},'COMMENT_DELETE','COMMENT',CAST(#{comment.id} AS CHAR),#{requestId},
+               JSON_OBJECT('contentSha256',#{comment.originalHash},'authorId',CAST(#{comment.userId} AS CHAR)))
+    </insert>
+    <select id="anonymousCommentsEnabled" resultType="boolean">
+        SELECT JSON_UNQUOTE(setting_value)='true' FROM system_settings
+        WHERE setting_key='anonymous_comments_enabled'
+    </select>
+
+    <insert id="insertFavorite">INSERT IGNORE INTO favorites(report_id,user_id) VALUES(#{reportId},#{userId})</insert>
+    <delete id="deleteFavorite">DELETE FROM favorites WHERE report_id=#{reportId} AND user_id=#{userId}</delete>
+    <select id="favoriteCount" resultType="long">SELECT favorite_count FROM reports WHERE id=#{reportId}</select>
+    <select id="favoriteExists" resultType="boolean">
+        SELECT COUNT(*) FROM favorites WHERE report_id=#{reportId} AND user_id=#{userId}
+    </select>
+    <select id="countOwnedGroups" resultType="int">
+        SELECT COUNT(*) FROM favorite_groups WHERE user_id=#{userId} AND id IN
+        <foreach collection="groupIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+    <insert id="addToGroup">
+        INSERT IGNORE INTO favorite_group_items(group_id,report_id,user_id)
+        VALUES(#{groupId},#{reportId},#{userId})
+    </insert>
+    <delete id="removeFromGroup">
+        DELETE FROM favorite_group_items WHERE group_id=#{groupId} AND report_id=#{reportId} AND user_id=#{userId}
+    </delete>
+    <select id="favoriteGroupIds" resultType="long">
+        SELECT group_id FROM favorite_group_items WHERE report_id=#{reportId} AND user_id=#{userId} ORDER BY group_id
+    </select>
+
+    <select id="listGroups" resultType="com.QAQxianyuQAQ.www.entity.FavoriteGroupRecord">
+        SELECT fg.id,fg.user_id,fg.name,COUNT(fgi.report_id) AS item_count,fg.created_at,fg.updated_at
+        FROM favorite_groups fg LEFT JOIN favorite_group_items fgi ON fgi.group_id=fg.id
+        WHERE fg.user_id=#{userId} GROUP BY fg.id,fg.user_id,fg.name,fg.created_at,fg.updated_at
+        ORDER BY fg.created_at,fg.id
+    </select>
+    <select id="findGroup" resultType="com.QAQxianyuQAQ.www.entity.FavoriteGroupRecord">
+        SELECT fg.id,fg.user_id,fg.name,COUNT(fgi.report_id) AS item_count,fg.created_at,fg.updated_at
+        FROM favorite_groups fg LEFT JOIN favorite_group_items fgi ON fgi.group_id=fg.id
+        WHERE fg.id=#{groupId} AND fg.user_id=#{userId}
+        GROUP BY fg.id,fg.user_id,fg.name,fg.created_at,fg.updated_at
+    </select>
+    <insert id="insertGroup" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO favorite_groups(user_id,name) VALUES(#{userId},#{name})
+    </insert>
+    <update id="updateGroup">
+        UPDATE favorite_groups SET name=#{name} WHERE id=#{groupId} AND user_id=#{userId}
+    </update>
+    <delete id="deleteGroup">DELETE FROM favorite_groups WHERE id=#{groupId} AND user_id=#{userId}</delete>
+
+    <insert id="notifyLike">
+        INSERT INTO notifications(user_id,type,title,payload,aggregation_key,actor_count)
+        VALUES(#{recipientId},'REPORT_LIKED','有人赞了你的周报',JSON_OBJECT('reportId',CAST(#{reportId} AS CHAR)),
+               CONCAT('REPORT_LIKE:',#{reportId}),1)
+        ON DUPLICATE KEY UPDATE actor_count=actor_count+1,is_read=FALSE,read_at=NULL,updated_at=UTC_TIMESTAMP(6)
+    </insert>
+    <insert id="notifyComment">
+        INSERT INTO notifications(user_id,type,title,payload)
+        VALUES(#{recipientId},'COMMENT_CREATED','你的周报收到了新评论',
+               JSON_OBJECT('reportId',CAST(#{reportId} AS CHAR),'commentId',CAST(#{commentId} AS CHAR)))
+    </insert>
+    <insert id="notifyMention">
+        INSERT INTO notifications(user_id,type,title,payload)
+        VALUES(#{recipientId},'MENTIONED','有人在评论中提到了你',
+               JSON_OBJECT('reportId',CAST(#{reportId} AS CHAR),'commentId',CAST(#{commentId} AS CHAR)))
+    </insert>
+</mapper>

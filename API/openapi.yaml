@@ -1,0 +1,2360 @@
+openapi: 3.0.3
+info:
+  title: NJUPT SACC 云上周报 API
+  version: 1.0.0
+  description: |
+    云上周报前后端契约。除健康检查、注册、登录和密码找回外，所有接口均需登录。
+    JWT 仅通过 HttpOnly Cookie 传输；所有已登录写请求还需携带 X-CSRF-Token。
+servers:
+  - url: http://localhost:8080/api/v1
+    description: 本地开发
+  - url: https://weekly.example.edu.cn/api/v1
+    description: 生产占位地址，上线前替换
+tags:
+  - name: 认证
+  - name: 组织成员
+  - name: 个人资料
+  - name: 周报
+  - name: 互动
+  - name: 收藏夹
+  - name: 通知
+  - name: 统计
+  - name: 媒体
+  - name: 后台管理
+
+paths:
+  /auth/register:
+    post:
+      tags: [认证]
+      summary: 自主注册
+      description: 服务端固定将新用户角色设置为 MEMBER，不接受客户端提升角色。
+      operationId: register
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: 注册成功并建立登录会话
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/AuthSetCookie'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /auth/login:
+    post:
+      tags: [认证]
+      summary: 学号密码登录
+      operationId: login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: 登录成功；响应会设置 access、refresh 和 csrf Cookie
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/AuthSetCookie'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: 学号或密码不正确；账号不存在、密码错误和锁定均使用统一文案
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /auth/refresh:
+    post:
+      tags: [认证]
+      summary: 刷新登录会话
+      description: refresh token 每次使用后轮换；检测到重放时吊销同一 token family。
+      operationId: refreshSession
+      security:
+        - refreshCookie: []
+          csrfHeader: []
+      responses:
+        '200':
+          description: 刷新成功并轮换 Cookie
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/AuthSetCookie'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /auth/logout:
+    post:
+      tags: [认证]
+      summary: 退出并吊销刷新令牌
+      operationId: logout
+      security:
+        - accessCookie: []
+          csrfHeader: []
+        - refreshCookie: []
+          csrfHeader: []
+      responses:
+        '200':
+          description: 已退出；即使 token 已失效也保持幂等成功
+          headers:
+            Set-Cookie:
+              description: 清空 access、refresh 和 csrf Cookie
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmptyResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /auth/session:
+    get:
+      tags: [认证]
+      summary: 获取当前会话
+      operationId: getSession
+      security:
+        - accessCookie: []
+      responses:
+        '200':
+          description: 当前登录用户
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /auth/forgot-password:
+    post:
+      tags: [认证]
+      summary: 发送密码重置邮件
+      description: 无论账号或邮箱是否存在都返回相同结果，重置链接 30 分钟有效。
+      operationId: forgotPassword
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ForgotPasswordRequest'
+      responses:
+        '202':
+          description: 请求已接收
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmptyResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /auth/reset-password:
+    post:
+      tags: [认证]
+      summary: 使用一次性令牌重置密码
+      operationId: resetPassword
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetPasswordRequest'
+      responses:
+        '200':
+          description: 密码已重置，用户现有刷新令牌全部吊销
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmptyResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '410':
+          description: 重置令牌无效、过期或已使用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /departments:
+    get:
+      tags: [组织成员]
+      summary: 获取部门列表
+      operationId: listDepartments
+      security:
+        - accessCookie: []
+      responses:
+        '200':
+          description: 部门列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DepartmentListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /members:
+    get:
+      tags: [组织成员]
+      summary: 查询可提及的成员
+      description: 普通用户和部长只能查询本部门；ADMIN 可按 departmentId 查询。
+      operationId: listMembers
+      security:
+        - accessCookie: []
+      parameters:
+        - $ref: '#/components/parameters/DepartmentIdQuery'
+        - name: q
+          in: query
+          description: 姓名或学号前缀，最少 1 字符
+          schema:
+            type: string
+            maxLength: 30
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: 脱敏成员列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /me/profile:
+    get:
+      tags: [个人资料]
+      summary: 获取个人资料
+      operationId: getMyProfile
+      security:
+        - accessCookie: []
+      responses:
+        '200':
+          description: 个人资料
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    patch:
+      tags: [个人资料]
+      summary: 修改个人资料
+      operationId: updateMyProfile
+      security:
+        - accessCookie: []
+          csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProfileRequest'
+      responses:
+        '200':
+          description: 修改后的资料
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /reports:
+    get:
+      tags: [周报]
+      summary: 获取周报信息流
+      operationId: listReports
+      security:
+        - accessCookie: []
+      parameters:
+        - $ref: '#/components/parameters/DepartmentIdQuery'
+        - name: weekYear
+          in: query
+          schema:
+            type: integer
+            minimum: 2020
+            maximum: 2100
+        - name: weekNo
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 53
+        - name: tag
+          in: query
+          schema:
+            type: string
+            maxLength: 20
+        - name: scope
+          in: query
+          schema:
+            type: string
+            enum: [ALL_VISIBLE, MY_REPORTS, MY_FAVORITES]
+            default: ALL_VISIBLE
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [LATEST, HOT]
+            default: LATEST
+        - name: featuredOnly
+          in: query
+          description: 仅返回主席团已确认的精华周报
+          schema:
+            type: boolean
+            default: false
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: 已按当前用户权限过滤的信息流
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [周报]
+      summary: 发布周报
+      operationId: createReport
+      security:
+        - accessCookie: []
+          csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateReportRequest'
+      responses:
+        '201':
+          description: 发布成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /reports/{reportId}:
+    parameters:
+      - $ref: '#/components/parameters/ReportId'
+    get:
+      tags: [周报]
+      summary: 获取周报详情
+      operationId: getReport
+      security:
+        - accessCookie: []
+      responses:
+        '200':
+          description: 周报详情；不可见资源与不存在资源均返回 404
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [周报]
+      summary: 编辑自己的周报
+      description: 24 小时后仍可编辑，但必须更新 editedAt/editCount 并记录审计。
+      operationId: updateReport
+      security:
+        - accessCookie: []
+          csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateReportRequest'
+      responses:
+        '200':
+          description: 编辑成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      tags: [周报]
+      summary: 软删除自己的周报
+      description: 软删除保留 30 天，重复删除保持幂等。
+      operationId: deleteReport
+      security:
+        - accessCookie: []
+          csrfHeader: []
+      responses:
+        '200':
+          description: 删除成功或已删除
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmptyResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /reports/{reportId}/view-events:
+    post:
+      tags: [互动]
+      summary: 上报有效阅读
+      description: 同一用户对同一周报滚动 24 小时只计一次；作者本人不计数。
+      operationId: recordReportView
+      security:
+        - accessCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/ReportId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ViewEventRequest'
+      responses:
+        '202':
+          description: 已判断是否进入异步计数队列
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewReceiptResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /reports/{reportId}/like:
+    parameters:
+      - $ref: '#/components/parameters/ReportId'
+    put:
+      tags: [互动]
+      summary: 点赞周报
+      operationId: likeReport
+      security:
+        - accessCookie: []
+          csrfHeader: []
+      responses:
+        '200':
+          description: 已点赞；重复调用不重复计数
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LikeStateResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    delete:
+      tags: [互动]
+      summary: 取消点赞
+      operationId: unlikeReport
+      security:
+        - accessCookie: []
+          csrfHeader: []
+      responses:
+        '200':
+          description: 已取消；重复调用不重复减计数
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LikeStateResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /reports/{reportId}/likers:
+    get:
+      tags: [互动]
+      summary: 获取点赞成员列表
+      description: P2。仅周报作者、同部门成员和 ADMIN 可见；收藏者名单没有对应接口。
+      operationId: listReportLikers
+      security:
+        - accessCookie: []
+      parameters:
+        - $ref: '#/components/parameters/ReportId'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: 点赞成员列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /reports/{reportId}/comments:
+    get:
+      tags: [互动]
+      summary: 获取评论与一级回复
+      operationId: listComments
+      security:
+        - accessCookie: []
+      parameters:
+        - $ref: '#/components/parameters/ReportId'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: 根评论按时间正序，replies 内也按时间正序
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommentListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags: [互动]
+      summary: 发表评论或一级回复
+      operationId: createComment
+      security:
+        - accessCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/ReportId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCommentRequest'
+      responses:
+        '201':
+          description: 评论成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommentResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /comments/{commentId}:
+    delete:
+      tags: [互动]
+      summary: 删除评论
+      description: 评论作者、周报作者、本部门部长或 ADMIN 按权限删除，删除行为写审计日志。
+      operationId: deleteComment
+      security:
+        - accessCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/CommentId'
+      responses:
+        '200':
+          description: 已软删除
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmptyResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /reports/{reportId}/favorite:
+    parameters:
+      - $ref: '#/components/parameters/ReportId'
+    put:
+      tags: [收藏夹]
+      summary: 收藏并可加入分组
+      description: 收藏关系只计一次，加入多个分组不会重复增加收藏数。
+      operationId: favoriteReport
+      security:
+        - accessCookie: []
+          csrfHeader: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FavoriteReportRequest'
+      responses:
+        '200':
+          description: 收藏状态
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FavoriteStateResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [收藏夹]
+      summary: 取消收藏
+      description: 同时移除该周报在当前用户所有收藏分组中的关联。
+      operationId: unfavoriteReport
+      security:
+        - accessCookie: []
+          csrfHeader: []
+      responses:
+        '200':
+          description: 取消后的状态
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FavoriteStateResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /favorites:
+    get:
+      tags: [收藏夹]
+      summary: 获取并搜索我的收藏
+      operationId: listFavorites
+      security:
+        - accessCookie: []
+      parameters:
+        - name: groupId
+          in: query
+          schema:
+            $ref: '#/components/schemas/Id'
+        - name: q
+          in: query
+          description: 标题与四段正文搜索，建议至少 2 个字符
+          schema:
+            type: string
+            maxLength: 100
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: 仍对当前用户可见的收藏列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FavoriteListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /favorite-groups:
+    get:
+      tags: [收藏夹]
+      summary: 获取我的收藏分组
+      operationId: listFavoriteGroups
+      security:
+        - accessCookie: []
+      responses:
+        '200':
+          description: 分组列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FavoriteGroupListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [收藏夹]
+      summary: 创建收藏分组
+      operationId: createFavoriteGroup
+      security:
+        - accessCookie: []
+          csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FavoriteGroupWriteRequest'
+      responses:
+        '201':
+          description: 已创建
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FavoriteGroupResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /favorite-groups/{groupId}:
+    parameters:
+      - $ref: '#/components/parameters/GroupId'
+    patch:
+      tags: [收藏夹]
+      summary: 重命名收藏分组
+      operationId: updateFavoriteGroup
+      security:
+        - accessCookie: []
+          csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FavoriteGroupWriteRequest'
+      responses:
+        '200':
+          description: 更新后的分组
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FavoriteGroupResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      tags: [收藏夹]
+      summary: 删除收藏分组
+      description: 只删除分组关联，不取消收藏。
+      operationId: deleteFavoriteGroup
+      security:
+        - accessCookie: []
+          csrfHeader: []
+      responses:
+        '200':
+          description: 已删除
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmptyResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /favorite-groups/{groupId}/reports/{reportId}:
+    parameters:
+      - $ref: '#/components/parameters/GroupId'
+      - $ref: '#/components/parameters/ReportId'
+    put:
+      tags: [收藏夹]
+      summary: 将已收藏周报加入分组
+      operationId: addReportToFavoriteGroup
+      security:
+        - accessCookie: []
+          csrfHeader: []
+      responses:
+        '200':
+          description: 已加入，重复调用幂等
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FavoriteStateResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [收藏夹]
+      summary: 从分组移除周报
+      operationId: removeReportFromFavoriteGroup
+      security:
+        - accessCookie: []
+          csrfHeader: []
+      responses:
+        '200':
+          description: 已移除，不取消收藏
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FavoriteStateResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /notifications:
+    get:
+      tags: [通知]
+      summary: 获取通知列表
+      operationId: listNotifications
+      security:
+        - accessCookie: []
+      parameters:
+        - name: unreadOnly
+          in: query
+          schema:
+            type: boolean
+            default: false
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: 通知列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /notifications/unread-count:
+    get:
+      tags: [通知]
+      summary: 获取未读通知数
+      operationId: getUnreadNotificationCount
+      security:
+        - accessCookie: []
+      responses:
+        '200':
+          description: 未读数
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnreadCountResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /notifications/{notificationId}/read:
+    put:
+      tags: [通知]
+      summary: 标记单条通知已读
+      operationId: markNotificationRead
+      security:
+        - accessCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/NotificationId'
+      responses:
+        '200':
+          description: 已读，重复调用幂等
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmptyResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /notifications/read-all:
+    put:
+      tags: [通知]
+      summary: 标记全部通知已读
+      operationId: markAllNotificationsRead
+      security:
+        - accessCookie: []
+          csrfHeader: []
+      responses:
+        '200':
+          description: 已全部标记
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmptyResponse'
+
+  /analytics/departments/{departmentId}:
+    get:
+      tags: [统计]
+      summary: 获取部门看板
+      description: LEADER 仅可查看本部门，ADMIN 可查看任意部门。
+      operationId: getDepartmentDashboard
+      security:
+        - accessCookie: []
+      parameters:
+        - $ref: '#/components/parameters/DepartmentIdPath'
+        - name: weekYear
+          in: query
+          required: true
+          schema:
+            type: integer
+            minimum: 2020
+            maximum: 2100
+        - name: weekNo
+          in: query
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 53
+      responses:
+        '200':
+          description: 部门统计
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DepartmentDashboardResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /analytics/me:
+    get:
+      tags: [统计]
+      summary: 获取个人学期/年度报告
+      operationId: getMyAnalytics
+      security:
+        - accessCookie: []
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: 个人统计
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonalAnalyticsResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /media/images:
+    post:
+      tags: [媒体]
+      summary: 上传周报图片
+      description: 单张不超过 5 MiB，仅 jpg/png/webp；返回的临时资源需在 24 小时内绑定周报。
+      operationId: uploadReportImage
+      security:
+        - accessCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '201':
+          description: 上传、真实 MIME 校验与压缩成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '413':
+          description: 文件过大
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '415':
+          description: 真实文件类型不支持
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /media/{mediaId}:
+    delete:
+      tags: [媒体]
+      summary: 删除未绑定的临时图片
+      operationId: deleteTemporaryMedia
+      security:
+        - accessCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/MediaId'
+      responses:
+        '200':
+          description: 已删除，重复调用幂等
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmptyResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /reports/{reportId}/pin:
+    parameters:
+      - $ref: '#/components/parameters/ReportId'
+    put:
+      tags: [后台管理]
+      summary: 置顶周报
+      description: LEADER 仅可操作本部门，ADMIN 可操作全部。
+      operationId: pinReport
+      security:
+        - accessCookie: []
+          csrfHeader: []
+      responses:
+        '200':
+          description: 已置顶
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [后台管理]
+      summary: 取消置顶
+      operationId: unpinReport
+      security:
+        - accessCookie: []
+          csrfHeader: []
+      responses:
+        '200':
+          description: 已取消置顶
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /reports/{reportId}/feature:
+    parameters:
+      - $ref: '#/components/parameters/ReportId'
+    put:
+      tags: [后台管理]
+      summary: 确认为精华周报
+      description: 仅 ADMIN；收藏数不少于 3 的候选可确认。
+      operationId: featureReport
+      security:
+        - accessCookie: []
+          csrfHeader: []
+      responses:
+        '200':
+          description: 已加精
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          description: 尚不满足精华候选条件
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags: [后台管理]
+      summary: 取消加精
+      operationId: unfeatureReport
+      security:
+        - accessCookie: []
+          csrfHeader: []
+      responses:
+        '200':
+          description: 已取消加精
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /admin/users:
+    get:
+      tags: [后台管理]
+      summary: 管理员查询成员
+      operationId: adminListUsers
+      security:
+        - accessCookie: []
+      parameters:
+        - $ref: '#/components/parameters/DepartmentIdQuery'
+        - name: role
+          in: query
+          schema:
+            $ref: '#/components/schemas/UserRole'
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/UserStatus'
+        - name: q
+          in: query
+          schema:
+            type: string
+            maxLength: 50
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: 管理员成员列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserListResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /admin/users/{userId}:
+    patch:
+      tags: [后台管理]
+      summary: 修改成员部门、角色或状态
+      description: 仅 ADMIN；修改后递增 tokenVersion，使旧 access token 失效。
+      operationId: adminUpdateUser
+      security:
+        - accessCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminUpdateUserRequest'
+      responses:
+        '200':
+          description: 更新后的用户
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /admin/settings:
+    get:
+      tags: [后台管理]
+      summary: 获取系统设置
+      operationId: getSystemSettings
+      security:
+        - accessCookie: []
+      responses:
+        '200':
+          description: 系统设置
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SystemSettingsResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    patch:
+      tags: [后台管理]
+      summary: 修改系统设置
+      operationId: updateSystemSettings
+      security:
+        - accessCookie: []
+          csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateSystemSettingsRequest'
+      responses:
+        '200':
+          description: 修改后的设置
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SystemSettingsResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+components:
+  securitySchemes:
+    accessCookie:
+      type: apiKey
+      in: cookie
+      name: sacc_access
+      description: 2 小时 access JWT，HttpOnly + Secure + SameSite=Lax
+    refreshCookie:
+      type: apiKey
+      in: cookie
+      name: sacc_refresh
+      description: 7 天 refresh token；记住我时 30 天
+    csrfHeader:
+      type: apiKey
+      in: header
+      name: X-CSRF-Token
+      description: 值必须与 sacc_csrf Cookie 一致
+
+  headers:
+    AuthSetCookie:
+      description: 实际响应包含多个 Set-Cookie，分别写入 access、refresh 和 csrf Cookie
+      schema:
+        type: string
+
+  parameters:
+    ReportId:
+      name: reportId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Id'
+    CommentId:
+      name: commentId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Id'
+    GroupId:
+      name: groupId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Id'
+    NotificationId:
+      name: notificationId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Id'
+    MediaId:
+      name: mediaId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Id'
+    UserId:
+      name: userId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Id'
+    DepartmentIdPath:
+      name: departmentId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Id'
+    DepartmentIdQuery:
+      name: departmentId
+      in: query
+      schema:
+        $ref: '#/components/schemas/Id'
+    Cursor:
+      name: cursor
+      in: query
+      description: 上一页返回的 nextCursor
+      schema:
+        type: string
+        maxLength: 500
+    Limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+        default: 10
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: 客户端生成的 UUID，同一用户同一路由 24 小时内复用相同结果
+      schema:
+        type: string
+        format: uuid
+
+  responses:
+    BadRequest:
+      description: 请求字段或业务校验失败
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unauthorized:
+      description: 未登录、access token 过期或会话已失效
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Forbidden:
+      description: CSRF 校验失败或当前角色无权执行；私密资源读取通常改为 404
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: 资源不存在或对当前用户不可见
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Conflict:
+      description: 唯一约束、版本或幂等冲突
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    RateLimited:
+      description: 操作过于频繁
+      headers:
+        Retry-After:
+          description: 建议重试等待秒数
+          schema:
+            type: integer
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+  schemas:
+    Id:
+      type: string
+      pattern: '^[1-9][0-9]*$'
+      example: '123'
+
+    UserRole:
+      type: string
+      enum: [MEMBER, LEADER, ADMIN]
+
+    UserStatus:
+      type: string
+      enum: [PENDING, ACTIVE, DISABLED]
+
+    Visibility:
+      type: string
+      enum: [ALL, DEPARTMENT, PRIVATE]
+
+    EmptyResponse:
+      type: object
+      required: [code, message, data, requestId]
+      properties:
+        code:
+          type: string
+          example: OK
+        message:
+          type: string
+          example: success
+        data:
+          nullable: true
+          example: null
+        requestId:
+          type: string
+          example: 01J420M7SEN2R9YV0M4J2F5V8A
+
+    ErrorDetail:
+      type: object
+      required: [reason]
+      properties:
+        field:
+          type: string
+          example: password
+        reason:
+          type: string
+          example: 密码需为 8-32 位且至少包含字母和数字
+
+    ErrorResponse:
+      type: object
+      required: [code, message, data, requestId]
+      properties:
+        code:
+          type: string
+          example: VALIDATION_ERROR
+        message:
+          type: string
+          example: 请求参数不正确
+        data:
+          nullable: true
+          example: null
+        details:
+          type: array
+          items:
+            $ref: '#/components/schemas/ErrorDetail'
+        requestId:
+          type: string
+          example: 01J420M7SEN2R9YV0M4J2F5V8A
+
+    LoginRequest:
+      type: object
+      required: [studentNo, password, rememberMe]
+      properties:
+        studentNo:
+          type: string
+          pattern: '^[A-Za-z0-9]{9}$'
+          example: B23090101
+        password:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 32
+          pattern: '^(?=.*[A-Za-z])(?=.*[0-9]).{8,32}$'
+        rememberMe:
+          type: boolean
+          default: false
+
+    RegisterRequest:
+      type: object
+      required: [name, studentNo, departmentId, password]
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 30
+          example: 林一舟
+        studentNo:
+          type: string
+          pattern: '^[A-Za-z0-9]{9}$'
+          example: B23090101
+        departmentId:
+          $ref: '#/components/schemas/Id'
+        schoolEmail:
+          type: string
+          format: email
+          maxLength: 254
+          nullable: true
+        password:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 32
+          pattern: '^(?=.*[A-Za-z])(?=.*[0-9]).{8,32}$'
+
+    ForgotPasswordRequest:
+      type: object
+      required: [studentNo]
+      properties:
+        studentNo:
+          type: string
+          pattern: '^[A-Za-z0-9]{9}$'
+
+    ResetPasswordRequest:
+      type: object
+      required: [token, newPassword]
+      properties:
+        token:
+          type: string
+          minLength: 32
+          maxLength: 512
+        newPassword:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 32
+          pattern: '^(?=.*[A-Za-z])(?=.*[0-9]).{8,32}$'
+
+    Department:
+      type: object
+      required: [id, code, name]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        code:
+          type: string
+          enum: [TECH, PR, ACADEMIC, OUTREACH, OFFICE]
+        name:
+          type: string
+          example: 技术部
+
+    UserSummary:
+      type: object
+      required: [id, name, department, role]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+        avatarUrl:
+          type: string
+          format: uri
+          nullable: true
+        department:
+          $ref: '#/components/schemas/Department'
+        role:
+          $ref: '#/components/schemas/UserRole'
+
+    SessionUser:
+      allOf:
+        - $ref: '#/components/schemas/UserSummary'
+        - type: object
+          required: [studentNo, status, permissions]
+          properties:
+            studentNo:
+              type: string
+            schoolEmail:
+              type: string
+              format: email
+              nullable: true
+            status:
+              $ref: '#/components/schemas/UserStatus'
+            permissions:
+              type: array
+              items:
+                type: string
+              example: [REPORT_CREATE, REPORT_INTERACT]
+
+    SessionResponse:
+      type: object
+      required: [code, message, data, requestId]
+      properties:
+        code:
+          type: string
+          example: OK
+        message:
+          type: string
+          example: success
+        data:
+          type: object
+          required: [user, accessExpiresAt]
+          properties:
+            user:
+              $ref: '#/components/schemas/SessionUser'
+            accessExpiresAt:
+              type: string
+              format: date-time
+        requestId:
+          type: string
+
+    DepartmentListResponse:
+      type: object
+      required: [code, message, data, requestId]
+      properties:
+        code: {type: string, example: OK}
+        message: {type: string, example: success}
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Department'
+        requestId: {type: string}
+
+    CursorPage:
+      type: object
+      required: [hasMore]
+      properties:
+        nextCursor:
+          type: string
+          nullable: true
+        hasMore:
+          type: boolean
+
+    MemberListResponse:
+      type: object
+      required: [code, message, data, requestId]
+      properties:
+        code: {type: string, example: OK}
+        message: {type: string, example: success}
+        data:
+          type: object
+          required: [items, page]
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/UserSummary'
+            page:
+              $ref: '#/components/schemas/CursorPage'
+        requestId: {type: string}
+
+    Profile:
+      allOf:
+        - $ref: '#/components/schemas/SessionUser'
+        - type: object
+          required: [createdAt]
+          properties:
+            bio:
+              type: string
+              maxLength: 200
+              nullable: true
+            createdAt:
+              type: string
+              format: date-time
+
+    ProfileResponse:
+      type: object
+      required: [code, message, data, requestId]
+      properties:
+        code: {type: string, example: OK}
+        message: {type: string, example: success}
+        data:
+          $ref: '#/components/schemas/Profile'
+        requestId: {type: string}
+
+    UpdateProfileRequest:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 30
+        schoolEmail:
+          type: string
+          format: email
+          maxLength: 254
+          nullable: true
+        bio:
+          type: string
+          maxLength: 200
+          nullable: true
+        avatarMediaId:
+          allOf:
+            - $ref: '#/components/schemas/Id'
+          nullable: true
+
+    ReportSections:
+      type: object
+      description: 四段正文合计 50-5000 字；服务端按 Unicode 字符重新校验。
+      required: [progress, problem, noBlock, plan, idea]
+      properties:
+        progress:
+          type: string
+          maxLength: 5000
+          description: Markdown 子集
+        problem:
+          type: string
+          maxLength: 5000
+          description: 可为空，但此时 noBlock 必须为 true
+        noBlock:
+          type: boolean
+        plan:
+          type: string
+          maxLength: 5000
+        idea:
+          type: string
+          maxLength: 5000
+
+    CreateReportRequest:
+      type: object
+      required: [weekStart, title, departmentId, sections, visibility]
+      properties:
+        weekStart:
+          type: string
+          format: date
+          description: ISO 周的周一；服务端计算 weekYear/weekNo/weekEnd
+        title:
+          type: string
+          minLength: 1
+          maxLength: 40
+        departmentId:
+          $ref: '#/components/schemas/Id'
+        sections:
+          $ref: '#/components/schemas/ReportSections'
+        tags:
+          type: array
+          maxItems: 8
+          uniqueItems: true
+          items:
+            type: string
+            minLength: 1
+            maxLength: 20
+        visibility:
+          $ref: '#/components/schemas/Visibility'
+        mediaIds:
+          type: array
+          maxItems: 5
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/Id'
+
+    UpdateReportRequest:
+      type: object
+      required: [version]
+      minProperties: 2
+      properties:
+        version:
+          type: integer
+          minimum: 0
+          description: 乐观锁版本，必须等于详情中的 version
+        weekStart:
+          type: string
+          format: date
+        title:
+          type: string
+          minLength: 1
+          maxLength: 40
+        departmentId:
+          $ref: '#/components/schemas/Id'
+        sections:
+          $ref: '#/components/schemas/ReportSections'
+        tags:
+          type: array
+          maxItems: 8
+          uniqueItems: true
+          items:
+            type: string
+            minLength: 1
+            maxLength: 20
+        visibility:
+          $ref: '#/components/schemas/Visibility'
+        mediaIds:
+          type: array
+          maxItems: 5
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/Id'
+
+    ReportCounts:
+      type: object
+      required: [viewUv, likes, comments, favorites]
+      properties:
+        viewUv: {type: integer, format: int64, minimum: 0}
+        likes: {type: integer, format: int64, minimum: 0}
+        comments: {type: integer, format: int64, minimum: 0}
+        favorites: {type: integer, format: int64, minimum: 0}
+
+    ViewerState:
+      type: object
+      required: [liked, favorited, canInteract]
+      properties:
+        liked: {type: boolean}
+        favorited: {type: boolean}
+        favoriteGroupIds:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+        canInteract: {type: boolean}
+
+    ReportSummary:
+      type: object
+      required:
+        [id, title, author, department, weekYear, weekNo, weekStart, weekEnd,
+         visibility, excerpt, tags, counts, viewerState, publishedAt, pinned, featured]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        title:
+          type: string
+        author:
+          $ref: '#/components/schemas/UserSummary'
+        department:
+          $ref: '#/components/schemas/Department'
+        weekYear: {type: integer}
+        weekNo: {type: integer, minimum: 1, maximum: 53}
+        weekStart: {type: string, format: date}
+        weekEnd: {type: string, format: date}
+        visibility:
+          $ref: '#/components/schemas/Visibility'
+        excerpt:
+          type: string
+          maxLength: 240
+        tags:
+          type: array
+          items: {type: string}
+        counts:
+          $ref: '#/components/schemas/ReportCounts'
+        viewerState:
+          $ref: '#/components/schemas/ViewerState'
+        publishedAt: {type: string, format: date-time}
+        editedAt: {type: string, format: date-time, nullable: true}
+        pinned: {type: boolean}
+        featured: {type: boolean}
+
+    ReportPermissions:
+      type: object
+      required: [canEdit, canDelete, canPin, canFeature, canDeleteComments]
+      properties:
+        canEdit: {type: boolean}
+        canDelete: {type: boolean}
+        canPin: {type: boolean}
+        canFeature: {type: boolean}
+        canDeleteComments: {type: boolean}
+
+    Media:
+      type: object
+      required: [id, url, mimeType, sizeBytes, width, height]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        url:
+          type: string
+          format: uri
+        mimeType:
+          type: string
+          enum: [image/jpeg, image/png, image/webp]
+        sizeBytes:
+          type: integer
+          format: int64
+        width: {type: integer}
+        height: {type: integer}
+        altText:
+          type: string
+          maxLength: 200
+          nullable: true
+
+    ReportDetail:
+      allOf:
+        - $ref: '#/components/schemas/ReportSummary'
+        - type: object
+          required: [sections, media, permissions, version, editCount]
+          properties:
+            sections:
+              $ref: '#/components/schemas/ReportSections'
+            media:
+              type: array
+              maxItems: 5
+              items:
+                $ref: '#/components/schemas/Media'
+            permissions:
+              $ref: '#/components/schemas/ReportPermissions'
+            version:
+              type: integer
+              minimum: 0
+            editCount:
+              type: integer
+              minimum: 0
+
+    ReportResponse:
+      type: object
+      required: [code, message, data, requestId]
+      properties:
+        code: {type: string, example: OK}
+        message: {type: string, example: success}
+        data:
+          $ref: '#/components/schemas/ReportDetail'
+        requestId: {type: string}
+
+    ReportListResponse:
+      type: object
+      required: [code, message, data, requestId]
+      properties:
+        code: {type: string, example: OK}
+        message: {type: string, example: success}
+        data:
+          type: object
+          required: [items, page]
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/ReportSummary'
+            page:
+              $ref: '#/components/schemas/CursorPage'
+        requestId: {type: string}
+
+    ViewEventRequest:
+      type: object
+      required: [trigger]
+      properties:
+        trigger:
+          type: string
+          enum: [DWELL_3S, SCROLL_HALF]
+
+    ViewReceiptResponse:
+      type: object
+      required: [code, message, data, requestId]
+      properties:
+        code: {type: string, example: ACCEPTED}
+        message: {type: string, example: accepted}
+        data:
+          type: object
+          required: [counted, currentViewUv]
+          properties:
+            counted:
+              type: boolean
+              description: 是否取得本次 24 小时计数资格
+            currentViewUv:
+              type: integer
+              format: int64
+              description: 可能有秒级延迟
+        requestId: {type: string}
+
+    LikeStateResponse:
+      type: object
+      required: [code, message, data, requestId]
+      properties:
+        code: {type: string, example: OK}
+        message: {type: string, example: success}
+        data:
+          type: object
+          required: [liked, likeCount]
+          properties:
+            liked: {type: boolean}
+            likeCount: {type: integer, format: int64, minimum: 0}
+        requestId: {type: string}
+
+    CreateCommentRequest:
+      type: object
+      required: [content]
+      properties:
+        parentId:
+          allOf:
+            - $ref: '#/components/schemas/Id'
+          nullable: true
+          description: 只能指向根评论
+        content:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: 纯文本 + emoji，不支持 HTML
+        mentionedUserIds:
+          type: array
+          maxItems: 10
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/Id'
+        anonymous:
+          type: boolean
+          default: false
+          description: 系统匿名开关关闭时提交 true 返回校验错误
+
+    Comment:
+      type: object
+      required: [id, reportId, author, content, anonymous, authorReply, deleted, createdAt, replies]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        reportId:
+          $ref: '#/components/schemas/Id'
+        parentId:
+          allOf:
+            - $ref: '#/components/schemas/Id'
+          nullable: true
+        author:
+          allOf:
+            - $ref: '#/components/schemas/UserSummary'
+          nullable: true
+          description: 匿名评论或已删除评论不返回真实作者
+        content:
+          type: string
+          description: 删除后返回固定占位文案
+        anonymous: {type: boolean}
+        authorReply: {type: boolean}
+        deleted: {type: boolean}
+        canDelete: {type: boolean}
+        createdAt: {type: string, format: date-time}
+        replies:
+          type: array
+          items:
+            $ref: '#/components/schemas/CommentReply'
+
+    CommentReply:
+      type: object
+      required: [id, reportId, parentId, content, anonymous, authorReply, deleted, createdAt]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        reportId:
+          $ref: '#/components/schemas/Id'
+        parentId:
+          $ref: '#/components/schemas/Id'
+        author:
+          allOf:
+            - $ref: '#/components/schemas/UserSummary'
+          nullable: true
+        content: {type: string}
+        anonymous: {type: boolean}
+        authorReply: {type: boolean}
+        deleted: {type: boolean}
+        canDelete: {type: boolean}
+        createdAt: {type: string, format: date-time}
+
+    CommentResponse:
+      type: object
+      required: [code, message, data, requestId]
+      properties:
+        code: {type: string, example: OK}
+        message: {type: string, example: success}
+        data:
+          $ref: '#/components/schemas/Comment'
+        requestId: {type: string}
+
+    CommentListResponse:
+      type: object
+      required: [code, message, data, requestId]
+      properties:
+        code: {type: string, example: OK}
+        message: {type: string, example: success}
+        data:
+          type: object
+          required: [items, page, total, anonymousCommentsEnabled]
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/Comment'
+            page:
+              $ref: '#/components/schemas/CursorPage'
+            total:
+              type: integer
+              format: int64
+            anonymousCommentsEnabled:
+              type: boolean
+              description: 决定前端是否展示匿名评论选项；默认 false
+        requestId: {type: string}
+
+    FavoriteReportRequest:
+      type: object
+      properties:
+        groupIds:
+          type: array
+          maxItems: 20
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/Id'
+
+    FavoriteStateResponse:
+      type: object
+      required: [code, message, data, requestId]
+      properties:
+        code: {type: string, example: OK}
+        message: {type: string, example: success}
+        data:
+          type: object
+          required: [favorited, favoriteCount, groupIds]
+          properties:
+            favorited: {type: boolean}
+            favoriteCount: {type: integer, format: int64, minimum: 0}
+            groupIds:
+              type: array
+              items:
+                $ref: '#/components/schemas/Id'
+        requestId: {type: string}
+
+    FavoriteListResponse:
+      type: object
+      required: [code, message, data, requestId]
+      properties:
+        code: {type: string, example: OK}
+        message: {type: string, example: success}
+        data:
+          type: object
+          required: [items, page]
+          properties:
+            items:
+              type: array
+              items:
+                allOf:
+                  - $ref: '#/components/schemas/ReportSummary'
+                  - type: object
+                    required: [favoritedAt, groupIds]
+                    properties:
+                      favoritedAt: {type: string, format: date-time}
+                      groupIds:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Id'
+            page:
+              $ref: '#/components/schemas/CursorPage'
+        requestId: {type: string}
+
+    FavoriteGroup:
+      type: object
+      required: [id, name, itemCount, createdAt, updatedAt]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+        itemCount:
+          type: integer
+          format: int64
+          minimum: 0
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+
+    FavoriteGroupWriteRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 30
+
+    FavoriteGroupResponse:
+      type: object
+      required: [code, message, data, requestId]
+      properties:
+        code: {type: string, example: OK}
+        message: {type: string, example: success}
+        data:
+          $ref: '#/components/schemas/FavoriteGroup'
+        requestId: {type: string}
+
+    FavoriteGroupListResponse:
+      type: object
+      required: [code, message, data, requestId]
+      properties:
+        code: {type: string, example: OK}
+        message: {type: string, example: success}
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/FavoriteGroup'
+        requestId: {type: string}
+
+    Notification:
+      type: object
+      required: [id, type, title, read, createdAt, payload]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        type:
+          type: string
+          enum: [REPORT_LIKED, COMMENT_CREATED, MENTIONED, REPORT_REMINDER, REPORT_FEATURED]
+        title:
+          type: string
+        read:
+          type: boolean
+        readAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        payload:
+          type: object
+          additionalProperties: true
+          example: {reportId: '123', actorCount: 3}
+
+    NotificationListResponse:
+      type: object
+      required: [code, message, data, requestId]
+      properties:
+        code: {type: string, example: OK}
+        message: {type: string, example: success}
+        data:
+          type: object
+          required: [items, page, unreadCount]
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/Notification'
+            page:
+              $ref: '#/components/schemas/CursorPage'
+            unreadCount:
+              type: integer
+              format: int64
+        requestId: {type: string}
+
+    UnreadCountResponse:
+      type: object
+      required: [code, message, data, requestId]
+      properties:
+        code: {type: string, example: OK}
+        message: {type: string, example: success}
+        data:
+          type: object
+          required: [unreadCount]
+          properties:
+            unreadCount: {type: integer, format: int64, minimum: 0}
+        requestId: {type: string}
+
+    DashboardTopReport:
+      type: object
+      required: [report, interactionScore]
+      properties:
+        report:
+          $ref: '#/components/schemas/ReportSummary'
+        interactionScore:
+          type: number
+          format: double
+
+    DepartmentDashboardResponse:
+      type: object
+      required: [code, message, data, requestId]
+      properties:
+        code: {type: string, example: OK}
+        message: {type: string, example: success}
+        data:
+          type: object
+          required: [department, weekYear, weekNo, expectedMembers, submittedMembers, submissionRate, averageViews, interactionDistribution, topReports]
+          properties:
+            department:
+              $ref: '#/components/schemas/Department'
+            weekYear: {type: integer}
+            weekNo: {type: integer}
+            expectedMembers: {type: integer, minimum: 0}
+            submittedMembers: {type: integer, minimum: 0}
+            submissionRate: {type: number, format: double, minimum: 0, maximum: 1}
+            averageViews: {type: number, format: double, minimum: 0}
+            interactionDistribution:
+              type: object
+              required: [withInteraction, withoutInteraction]
+              properties:
+                withInteraction: {type: integer, minimum: 0}
+                withoutInteraction: {type: integer, minimum: 0}
+            topReports:
+              type: array
+              items:
+                $ref: '#/components/schemas/DashboardTopReport'
+        requestId: {type: string}
+
+    PersonalAnalyticsResponse:
+      type: object
+      required: [code, message, data, requestId]
+      properties:
+        code: {type: string, example: OK}
+        message: {type: string, example: success}
+        data:
+          type: object
+          required: [from, to, reports, views, likes, comments, favorites]
+          properties:
+            from: {type: string, format: date}
+            to: {type: string, format: date}
+            reports: {type: integer, format: int64, minimum: 0}
+            views: {type: integer, format: int64, minimum: 0}
+            likes: {type: integer, format: int64, minimum: 0}
+            comments: {type: integer, format: int64, minimum: 0}
+            favorites: {type: integer, format: int64, minimum: 0}
+        requestId: {type: string}
+
+    MediaResponse:
+      type: object
+      required: [code, message, data, requestId]
+      properties:
+        code: {type: string, example: OK}
+        message: {type: string, example: success}
+        data:
+          $ref: '#/components/schemas/Media'
+        requestId: {type: string}
+
+    AdminUser:
+      allOf:
+        - $ref: '#/components/schemas/Profile'
+        - type: object
+          required: [lastLoginAt, failedLoginCount, lockedUntil, tokenVersion]
+          properties:
+            lastLoginAt: {type: string, format: date-time, nullable: true}
+            failedLoginCount: {type: integer, minimum: 0}
+            lockedUntil: {type: string, format: date-time, nullable: true}
+            tokenVersion: {type: integer, minimum: 0}
+
+    AdminUserResponse:
+      type: object
+      required: [code, message, data, requestId]
+      properties:
+        code: {type: string, example: OK}
+        message: {type: string, example: success}
+        data:
+          $ref: '#/components/schemas/AdminUser'
+        requestId: {type: string}
+
+    AdminUserListResponse:
+      type: object
+      required: [code, message, data, requestId]
+      properties:
+        code: {type: string, example: OK}
+        message: {type: string, example: success}
+        data:
+          type: object
+          required: [items, page]
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/AdminUser'
+            page:
+              $ref: '#/components/schemas/CursorPage'
+        requestId: {type: string}
+
+    AdminUpdateUserRequest:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        departmentId:
+          $ref: '#/components/schemas/Id'
+        role:
+          $ref: '#/components/schemas/UserRole'
+        status:
+          $ref: '#/components/schemas/UserStatus'
+
+    SystemSettings:
+      type: object
+      required: [anonymousCommentsEnabled, reportReminderEnabled, reportReminderTime]
+      properties:
+        anonymousCommentsEnabled:
+          type: boolean
+          default: false
+        reportReminderEnabled:
+          type: boolean
+          default: true
+        reportReminderTime:
+          type: string
+          pattern: '^(MON|TUE|WED|THU|FRI|SAT|SUN) ([01][0-9]|2[0-3]):[0-5][0-9]$'
+          example: SUN 20:00
+
+    UpdateSystemSettingsRequest:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        anonymousCommentsEnabled: {type: boolean}
+        reportReminderEnabled: {type: boolean}
+        reportReminderTime:
+          type: string
+          pattern: '^(MON|TUE|WED|THU|FRI|SAT|SUN) ([01][0-9]|2[0-3]):[0-5][0-9]$'
+
+    SystemSettingsResponse:
+      type: object
+      required: [code, message, data, requestId]
+      properties:
+        code: {type: string, example: OK}
+        message: {type: string, example: success}
+        data:
+          $ref: '#/components/schemas/SystemSettings'
+        requestId: {type: string}
